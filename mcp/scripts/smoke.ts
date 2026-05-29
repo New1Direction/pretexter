@@ -30,8 +30,8 @@ await client.connect(transport)
 
 const tools = await client.listTools()
 const names = tools.tools.map((t) => t.name).sort()
-assert(names.length === 6, `6 tools listed (got ${names.length}: ${names.join(', ')})`)
-for (const t of ['pretext_api_reference', 'pretext_recipe', 'pretext_pitfalls', 'pretext_lint', 'pretext_catalog', 'pretext_layout_run'])
+assert(names.length === 8, `8 tools listed (got ${names.length}: ${names.join(', ')})`)
+for (const t of ['pretext_api_reference', 'pretext_recipe', 'pretext_pitfalls', 'pretext_lint', 'pretext_catalog', 'pretext_layout_run', 'pretext_glyph_metrics', 'pretext_render_preview'])
   assert(names.includes(t), `tool ${t} present`)
 
 const lintRes: any = await client.callTool({ name: 'pretext_lint', arguments: { code: PLANTED } })
@@ -65,6 +65,17 @@ if (enabled) {
   assert(res.height === res.lineCount * 20, `Phase-2: height = lineCount * lineHeight (got ${res.height} vs ${res.lineCount}*20)`)
   assert(res.lineCount >= 2, `Phase-2: long text wraps at 200px (lineCount=${res.lineCount})`)
   assert(typeof res.engine === 'string' && /chromium/i.test(res.engine), `Phase-2: reports chromium engine (${res.engine})`)
+
+  const prev: any = await client.callTool({
+    name: 'pretext_render_preview',
+    arguments: { text: 'Stunning text, laid out.', font: '20px sans-serif', width: 240, lineHeight: 26, align: { h: 'center' }, background: '#fff', fill: '#111' },
+  })
+  const img = prev.content.find((c: any) => c.type === 'image')
+  assert(img && typeof img.data === 'string' && img.data.startsWith('iVBOR'), 'Phase-2: render_preview returns a PNG image content block')
+
+  const gm: any = await client.callTool({ name: 'pretext_glyph_metrics', arguments: { text: 'fi a', font: '16px sans-serif' } })
+  const gmRes = JSON.parse(gm.content[0].text as string)
+  assert(gmRes.enabled === true && gmRes.perGrapheme.length === 4, 'Phase-2: glyph_metrics returns per-grapheme metrics')
 } else {
   const layoutRes: any = await client.callTool({ name: 'pretext_layout_run', arguments: { text: 'hi', font: '16px Inter', maxWidth: 100, lineHeight: 20 } })
   assert((layoutRes.content[0].text as string).includes('PRETEXT_ENABLE_LAYOUT'), 'layout_run returns Phase-2 guidance when disabled')

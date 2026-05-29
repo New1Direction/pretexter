@@ -1,15 +1,30 @@
 /**
- * Browser entry for the Phase-2 headless-Chromium executor.
+ * Browser entry for the Phase-2 tools.
  *
  * Bundled (IIFE, browser target) into ../dist/pretext-browser.js and injected into the
- * Playwright page via addScriptTag. It exposes the REAL @chenglou/pretext on window.pretext
- * so page.evaluate() can run prepare/layout against the browser's own font engine — the same
- * ground truth pretext uses for accuracy.
+ * Playwright page. Exposes on window.pretext: the REAL @chenglou/pretext (core + rich), and
+ * the toolkit's pure layout kit (placeRuns, layoutBox, runsToSVG, renderRunsToCanvas,
+ * renderRunsToDOM) so page.evaluate can lay out, position, render, and screenshot real text.
  *
- * This is the only place the published @chenglou/pretext package is consumed; it never enters
- * the Node server bundle.
+ * This is the only place the published @chenglou/pretext package + the lib/ kit are consumed
+ * in the browser; none of it enters the Node server bundle.
  */
 import * as core from '@chenglou/pretext'
 import * as rich from '@chenglou/pretext/rich-inline'
+import { placeRuns } from '../../lib/place-runs.ts'
+import { makeLayoutBox } from '../../lib/layout-box.ts'
+import { runsToSVG, renderRunsToCanvas, renderRunsToDOM, parseFont } from '../../lib/render.ts'
 
-;(globalThis as unknown as { pretext: unknown }).pretext = { ...core, rich }
+// Wire the dependency-free layoutBox factory with the real pretext line API.
+const layoutBox = makeLayoutBox(core as unknown as { prepareWithSegments: any; layoutWithLines: any })
+
+;(globalThis as unknown as { pretext: unknown }).pretext = {
+  ...core,
+  rich,
+  placeRuns,
+  layoutBox,
+  runsToSVG,
+  renderRunsToCanvas,
+  renderRunsToDOM,
+  parseFont,
+}

@@ -14448,25 +14448,31 @@ function lint(code, pitfalls) {
   return findings;
 }
 
-// src/layout-run.ts
+// src/browser.ts
 import { readFileSync as readFileSync2, existsSync as existsSync2 } from "node:fs";
 import { dirname as dirname2, join as join2, resolve as resolve2 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
-function layoutRunEnabled() {
+function layoutEnabled() {
   const v = process.env.PRETEXT_ENABLE_LAYOUT;
   return v === "1" || v === "true";
 }
+var browser;
 var browserPromise;
 var pagePromise;
+async function playwrightAvailable() {
+  try {
+    await import("playwright");
+    return true;
+  } catch {
+    return false;
+  }
+}
 function resolveBrowserBundle() {
   const env = process.env.PRETEXT_BROWSER_BUNDLE;
   if (env && existsSync2(env))
     return env;
   const dir = dirname2(fileURLToPath2(import.meta.url));
-  for (const c of [
-    join2(dir, "pretext-browser.js"),
-    resolve2(dir, "../dist/pretext-browser.js")
-  ]) {
+  for (const c of [join2(dir, "pretext-browser.js"), resolve2(dir, "../dist/pretext-browser.js")]) {
     if (existsSync2(c))
       return c;
   }
@@ -14475,15 +14481,18 @@ function resolveBrowserBundle() {
 async function getPage() {
   if (!browserPromise) {
     const pw = await import("playwright");
-    browserPromise = pw.chromium.launch({ headless: true });
+    browserPromise = pw.chromium.launch({ headless: true }).then((b2) => {
+      browser = b2;
+      return b2;
+    });
   }
-  const browser = await browserPromise;
+  const b = await browserPromise;
   if (!pagePromise) {
     pagePromise = (async () => {
       const bundle = resolveBrowserBundle();
       if (!bundle)
         throw new Error("pretext-browser.js not found — run `bun run build:browser`");
-      const page = await browser.newPage();
+      const page = await b.newPage();
       await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>');
       await page.addScriptTag({ content: readFileSync2(bundle, "utf8") });
       return page;
@@ -14491,36 +14500,53 @@ async function getPage() {
   }
   return pagePromise;
 }
+function engineLabel() {
+  return browser ? `chromium ${browser.version()}` : "chromium";
+}
+async function closeBrowser() {
+  const b = browserPromise;
+  browserPromise = undefined;
+  pagePromise = undefined;
+  browser = undefined;
+  if (b) {
+    try {
+      await (await b).close();
+    } catch {}
+  }
+}
+async function disabledReason() {
+  if (!layoutEnabled()) {
+    return "Phase-2 browser execution is disabled. Set PRETEXT_ENABLE_LAYOUT=1 and install Playwright + Chromium (`bun add playwright && bunx playwright install chromium`) to enable it.";
+  }
+  if (!await playwrightAvailable()) {
+    return "PRETEXT_ENABLE_LAYOUT is set, but `playwright` is not installed where this server runs. Install it: `bun add playwright && bunx playwright install chromium`.";
+  }
+  return null;
+}
+
+// src/layout-run.ts
+function layoutRunEnabled() {
+  return layoutEnabled();
+}
+async function closeLayoutRunner() {
+  await closeBrowser();
+}
 async function layoutRun(input) {
-  if (!layoutRunEnabled()) {
-    return {
-      enabled: false,
-      message: "Real layout execution is disabled. This server returns verified knowledge + a static linter without it. To get ground-truth { height, lineCount, lines } numbers, set PRETEXT_ENABLE_LAYOUT=1 and install Playwright + Chromium (`bun add playwright && bunx playwright install chromium`, or npm). Until then, use pretext_recipe + pretext_lint."
-    };
-  }
-  try {
-    await import("playwright");
-  } catch {
-    return {
-      enabled: false,
-      message: "PRETEXT_ENABLE_LAYOUT is set, but `playwright` is not installed where this server runs. Install it next to the server: `bun add playwright && bunx playwright install chromium` (or the npm equivalent), then retry."
-    };
-  }
-  let browser;
+  const reason = await disabledReason();
+  if (reason)
+    return { enabled: false, message: reason };
   let page;
   try {
     page = await getPage();
-    browser = await browserPromise;
   } catch (err) {
-    await closeLayoutRunner();
+    await closeBrowser();
     return {
       enabled: false,
       message: "Could not launch headless Chromium: " + (err instanceof Error ? err.message : String(err)) + ". Install the browser with `bunx playwright install chromium`."
     };
   }
-  if (input.fontFaceCss) {
+  if (input.fontFaceCss)
     await page.addStyleTag({ content: input.fontFaceCss });
-  }
   const out = await page.evaluate((a) => {
     const w = globalThis;
     const P = w.pretext;
@@ -14535,17 +14561,182 @@ async function layoutRun(input) {
       fontAvailable: !!(w.document.fonts && w.document.fonts.check && w.document.fonts.check(a.font))
     };
   }, input);
-  return { enabled: true, engine: `chromium ${browser.version()}`, ...out };
+  return { enabled: true, engine: engineLabel(), ...out };
 }
-async function closeLayoutRunner() {
-  const b = browserPromise;
-  browserPromise = undefined;
-  pagePromise = undefined;
-  if (b) {
-    try {
-      await (await b).close();
-    } catch {}
+
+// src/glyph-metrics.ts
+var HB_JS = "https://cdn.jsdelivr.net/npm/harfbuzzjs@0.4.7/hbjs.js";
+var HB_WASM = "https://cdn.jsdelivr.net/npm/harfbuzzjs@0.4.7/hb.wasm";
+async function glyphMetrics(input) {
+  const reason = await disabledReason();
+  if (reason)
+    return { enabled: false, message: reason };
+  let page;
+  try {
+    page = await getPage();
+  } catch (err) {
+    await closeBrowser();
+    return { enabled: false, message: "Could not launch headless Chromium: " + (err instanceof Error ? err.message : String(err)) };
   }
+  if (input.fontFaceCss)
+    await page.addStyleTag({ content: input.fontFaceCss });
+  let hbLoaded = false;
+  if (input.fontUrl) {
+    try {
+      await page.addScriptTag({ url: input.harfbuzzJsUrl ?? HB_JS });
+      hbLoaded = true;
+    } catch {
+      hbLoaded = false;
+    }
+  }
+  const arg = { input, hbLoaded, hbWasm: input.harfbuzzWasmUrl ?? HB_WASM };
+  const out = await page.evaluate(async (a) => {
+    const w = globalThis;
+    const notes = [];
+    const { text, font } = a.input;
+    const cv = w.OffscreenCanvas ? new w.OffscreenCanvas(8, 8) : w.document.createElement("canvas");
+    const ctx = cv.getContext("2d");
+    ctx.font = font;
+    const tm = ctx.measureText(text);
+    const fields = [
+      "width",
+      "actualBoundingBoxLeft",
+      "actualBoundingBoxRight",
+      "actualBoundingBoxAscent",
+      "actualBoundingBoxDescent",
+      "fontBoundingBoxAscent",
+      "fontBoundingBoxDescent",
+      "emHeightAscent",
+      "emHeightDescent",
+      "hangingBaseline",
+      "alphabeticBaseline",
+      "ideographicBaseline"
+    ];
+    const textMetrics = {};
+    for (const f of fields)
+      textMetrics[f] = typeof tm[f] === "number" ? tm[f] : null;
+    const fontAvailable = !!(w.document.fonts && w.document.fonts.check && w.document.fonts.check(font));
+    const seg = new w.Intl.Segmenter(undefined, { granularity: "grapheme" });
+    const graphemes = [];
+    for (const s of seg.segment(text))
+      graphemes.push({ i: graphemes.length, grapheme: s.segment, index: s.index, length: s.segment.length });
+    const span = w.document.createElement("span");
+    span.style.font = font;
+    span.style.position = "absolute";
+    span.style.whiteSpace = "pre";
+    span.style.left = "0px";
+    span.style.top = "0px";
+    span.textContent = text;
+    w.document.body.appendChild(span);
+    const spanRect = span.getBoundingClientRect();
+    const textNode = span.firstChild;
+    const perGrapheme = graphemes.map((g) => {
+      const advance = ctx.measureText(g.grapheme).width;
+      const cumulative = ctx.measureText(text.slice(0, g.index + g.length)).width;
+      let box = null;
+      try {
+        const range = w.document.createRange();
+        range.setStart(textNode, g.index);
+        range.setEnd(textNode, g.index + g.length);
+        const r = range.getBoundingClientRect();
+        box = { x: r.left - spanRect.left, y: r.top - spanRect.top, width: r.width, height: r.height };
+      } catch {
+        box = null;
+      }
+      return { i: g.i, grapheme: g.grapheme, advance, cumulative, box };
+    });
+    span.remove();
+    notes.push("Tier-2 per-grapheme advances use incremental measureText (approximate under kerning/ligatures/complex scripts); Range boxes are advance/line-box rects (no ink side-bearings) and do not split ligated/RTL clusters 1:1.");
+    let shaping = { available: false, reason: "Provide fontUrl (a .ttf/.otf/.woff) to enable HarfBuzz shaping." };
+    if (a.input.fontUrl) {
+      if (!a.hbLoaded || !w.hbjs) {
+        shaping = { available: false, reason: "harfbuzzjs wrapper failed to load (offline or blocked). See recipe harfbuzz-shaping.md." };
+      } else {
+        try {
+          const wasmRes = await w.fetch(a.hbWasm);
+          const wasm = await w.WebAssembly.instantiate(await wasmRes.arrayBuffer(), {});
+          const hb = w.hbjs(wasm.instance);
+          const fontData = new Uint8Array(await (await w.fetch(a.input.fontUrl)).arrayBuffer());
+          const blob = hb.createBlob(fontData);
+          const face = hb.createFace(blob, 0);
+          const hbFont = hb.createFont(face);
+          const buffer = hb.createBuffer();
+          buffer.addText(text);
+          buffer.guessSegmentProperties();
+          hb.shape(hbFont, buffer);
+          const json = buffer.json();
+          shaping = {
+            available: true,
+            glyphs: json.map((j) => ({ glyphId: j.g, cluster: j.cl, xAdvance: j.ax, yAdvance: j.ay, xOffset: j.dx, yOffset: j.dy }))
+          };
+          buffer.destroy();
+          hbFont.destroy();
+          face.destroy();
+          blob.destroy();
+          notes.push("Tier-3 shaping is in HarfBuzz font units (scale by fontSize/face.upem for px). HarfBuzz does not run bidi — feed single-direction runs.");
+        } catch (e) {
+          shaping = { available: false, reason: "HarfBuzz shaping failed: " + (e instanceof Error ? e.message : String(e)) };
+        }
+      }
+    }
+    return { fontAvailable, textMetrics, perGrapheme, shaping, notes };
+  }, arg);
+  return { enabled: true, engine: engineLabel(), ...out };
+}
+
+// src/render-preview.ts
+async function renderPreview(input) {
+  const reason = await disabledReason();
+  if (reason)
+    return { enabled: false, message: reason };
+  let page;
+  try {
+    page = await getPage();
+  } catch (err) {
+    await closeBrowser();
+    return { enabled: false, message: "Could not launch headless Chromium: " + (err instanceof Error ? err.message : String(err)) };
+  }
+  if (input.fontFaceCss)
+    await page.addStyleTag({ content: input.fontFaceCss });
+  const out = await page.evaluate((a) => {
+    const w = globalThis;
+    const scale = a.scale ?? 2;
+    const layout = w.pretext.layoutBox({
+      text: a.text,
+      font: a.font,
+      width: a.width,
+      height: a.height,
+      lineHeight: a.lineHeight,
+      align: a.align,
+      writingMode: a.writingMode,
+      prepare: a.prepare
+    });
+    const cssW = Math.max(a.width, Math.ceil(layout.blockWidth));
+    const cssH = Math.max(a.height ?? 0, Math.ceil(layout.blockHeight));
+    const canvas = w.document.createElement("canvas");
+    canvas.width = Math.ceil(cssW * scale);
+    canvas.height = Math.ceil(cssH * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.scale(scale, scale);
+    if (a.background) {
+      ctx.fillStyle = a.background;
+      ctx.fillRect(0, 0, cssW, cssH);
+    }
+    w.pretext.renderRunsToCanvas(ctx, layout, { font: a.font, fill: a.fill ?? "#000" });
+    const url = canvas.toDataURL("image/png");
+    return { dataUrl: url, cssW, cssH, blockWidth: layout.blockWidth, blockHeight: layout.blockHeight, lineCount: layout.lineCount };
+  }, input);
+  const pngBase64 = out.dataUrl.replace(/^data:image\/png;base64,/, "");
+  return {
+    enabled: true,
+    engine: engineLabel(),
+    pngBase64,
+    width: out.cssW,
+    height: out.cssH,
+    lineCount: out.lineCount,
+    blockWidth: out.blockWidth,
+    blockHeight: out.blockHeight
+  };
 }
 
 // src/server.ts
@@ -14618,6 +14809,57 @@ var TOOLS = [
       },
       required: ["text", "font", "maxWidth", "lineHeight"]
     }
+  },
+  {
+    name: "pretext_glyph_metrics",
+    description: "Phase 2 (gated): detailed per-cluster / per-glyph metrics from real Chromium. Returns Canvas TextMetrics for the " + "string, per-grapheme advances + DOM Range boxes (the browser’s actual geometry), and — if `fontUrl` is given — " + "TRUE HarfBuzz shaping (glyph ids, clusters, x/y advances + offsets). Honest about approximation limits.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        text: { type: "string" },
+        font: { type: "string", description: "canvas font shorthand, e.g. '16px Inter'" },
+        fontFaceCss: { type: "string", description: "optional @font-face CSS to load a web font first" },
+        fontUrl: { type: "string", description: "optional .ttf/.otf/.woff URL to enable HarfBuzz shaping (Tier 3)" },
+        harfbuzzJsUrl: { type: "string" },
+        harfbuzzWasmUrl: { type: "string" }
+      },
+      required: ["text", "font"]
+    }
+  },
+  {
+    name: "pretext_render_preview",
+    description: "Phase 2 (gated): lay out text into a box with alignment and RENDER it in real Chromium, returning a PNG so you can " + "SEE the result (ground-truth pixels). Great for verifying a layout visually before shipping.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        text: { type: "string" },
+        font: { type: "string", description: "canvas font shorthand, e.g. '500 17px Inter'" },
+        width: { type: "number" },
+        height: { type: "number" },
+        lineHeight: { type: "number" },
+        align: {
+          type: "object",
+          properties: {
+            h: { type: "string", enum: ["left", "center", "right", "justify", "start", "end"] },
+            v: { type: "string", enum: ["top", "middle", "bottom"] }
+          }
+        },
+        writingMode: { type: "string", enum: ["horizontal-tb", "vertical-rl", "vertical-lr"] },
+        prepare: {
+          type: "object",
+          properties: {
+            whiteSpace: { type: "string", enum: ["normal", "pre-wrap"] },
+            wordBreak: { type: "string", enum: ["normal", "keep-all"] },
+            letterSpacing: { type: "number" }
+          }
+        },
+        background: { type: "string" },
+        fill: { type: "string" },
+        scale: { type: "number" },
+        fontFaceCss: { type: "string" }
+      },
+      required: ["text", "font", "width", "lineHeight"]
+    }
   }
 ];
 var server = new Server({ name: "pretext", version: "0.1.0" }, { capabilities: { tools: {}, resources: {} } });
@@ -14682,6 +14924,7 @@ ${body}${manual}${json}`, false);
         return text(JSON.stringify({
           recipes,
           pitfalls: pitfallIds,
+          tools: TOOLS.map((t) => t.name),
           resources: [
             "pretext://api",
             "pretext://pitfalls",
@@ -14695,6 +14938,25 @@ ${body}${manual}${json}`, false);
         const input = args;
         const result = await layoutRun(input);
         return text(JSON.stringify(result, null, 2));
+      }
+      case "pretext_glyph_metrics": {
+        const result = await glyphMetrics(args);
+        return text(JSON.stringify(result, null, 2));
+      }
+      case "pretext_render_preview": {
+        const result = await renderPreview(args);
+        if (!result.enabled)
+          return text(result.message);
+        return {
+          content: [
+            { type: "image", data: result.pngBase64, mimeType: "image/png" },
+            {
+              type: "text",
+              text: `${result.lineCount} line(s) · block ${Math.round(result.blockWidth)}×${Math.round(result.blockHeight)} · image ${result.width}×${result.height}px · ${result.engine}`
+            }
+          ],
+          isError: false
+        };
       }
       default:
         return text(`Unknown tool: ${name}`, true);

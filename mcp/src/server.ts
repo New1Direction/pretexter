@@ -29,6 +29,8 @@ import {
 } from './knowledge.ts'
 import { lint, MANUAL_REVIEW_IDS } from './lint.ts'
 import { layoutRun, layoutRunEnabled, closeLayoutRunner, type LayoutRunInput } from './layout-run.ts'
+import { glyphMetrics, type GlyphMetricsInput } from './glyph-metrics.ts'
+import { renderPreview, type RenderPreviewInput } from './render-preview.ts'
 
 const recipes = listRecipes()
 const pitfalls = loadPitfalls()
@@ -114,6 +116,62 @@ const TOOLS = [
       required: ['text', 'font', 'maxWidth', 'lineHeight'],
     },
   },
+  {
+    name: 'pretext_glyph_metrics',
+    description:
+      'Phase 2 (gated): detailed per-cluster / per-glyph metrics from real Chromium. Returns Canvas TextMetrics for the ' +
+      'string, per-grapheme advances + DOM Range boxes (the browser’s actual geometry), and — if `fontUrl` is given — ' +
+      'TRUE HarfBuzz shaping (glyph ids, clusters, x/y advances + offsets). Honest about approximation limits.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string' },
+        font: { type: 'string', description: "canvas font shorthand, e.g. '16px Inter'" },
+        fontFaceCss: { type: 'string', description: 'optional @font-face CSS to load a web font first' },
+        fontUrl: { type: 'string', description: 'optional .ttf/.otf/.woff URL to enable HarfBuzz shaping (Tier 3)' },
+        harfbuzzJsUrl: { type: 'string' },
+        harfbuzzWasmUrl: { type: 'string' },
+      },
+      required: ['text', 'font'],
+    },
+  },
+  {
+    name: 'pretext_render_preview',
+    description:
+      'Phase 2 (gated): lay out text into a box with alignment and RENDER it in real Chromium, returning a PNG so you can ' +
+      'SEE the result (ground-truth pixels). Great for verifying a layout visually before shipping.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string' },
+        font: { type: 'string', description: "canvas font shorthand, e.g. '500 17px Inter'" },
+        width: { type: 'number' },
+        height: { type: 'number' },
+        lineHeight: { type: 'number' },
+        align: {
+          type: 'object',
+          properties: {
+            h: { type: 'string', enum: ['left', 'center', 'right', 'justify', 'start', 'end'] },
+            v: { type: 'string', enum: ['top', 'middle', 'bottom'] },
+          },
+        },
+        writingMode: { type: 'string', enum: ['horizontal-tb', 'vertical-rl', 'vertical-lr'] },
+        prepare: {
+          type: 'object',
+          properties: {
+            whiteSpace: { type: 'string', enum: ['normal', 'pre-wrap'] },
+            wordBreak: { type: 'string', enum: ['normal', 'keep-all'] },
+            letterSpacing: { type: 'number' },
+          },
+        },
+        background: { type: 'string' },
+        fill: { type: 'string' },
+        scale: { type: 'number' },
+        fontFaceCss: { type: 'string' },
+      },
+      required: ['text', 'font', 'width', 'lineHeight'],
+    },
+  },
 ] as const
 
 const server = new Server(
@@ -181,6 +239,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
             {
               recipes,
               pitfalls: pitfallIds,
+              tools: TOOLS.map((t) => t.name),
               resources: [
                 'pretext://api',
                 'pretext://pitfalls',
@@ -200,6 +259,24 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
         // caught below and flagged isError. The disabled-guidance response is a normal result.
         const result = await layoutRun(input)
         return text(JSON.stringify(result, null, 2))
+      }
+      case 'pretext_glyph_metrics': {
+        const result = await glyphMetrics(args as unknown as GlyphMetricsInput)
+        return text(JSON.stringify(result, null, 2))
+      }
+      case 'pretext_render_preview': {
+        const result = await renderPreview(args as unknown as RenderPreviewInput)
+        if (!result.enabled) return text(result.message)
+        return {
+          content: [
+            { type: 'image' as const, data: result.pngBase64, mimeType: 'image/png' },
+            {
+              type: 'text' as const,
+              text: `${result.lineCount} line(s) · block ${Math.round(result.blockWidth)}×${Math.round(result.blockHeight)} · image ${result.width}×${result.height}px · ${result.engine}`,
+            },
+          ],
+          isError: false,
+        }
       }
       default:
         return text(`Unknown tool: ${name}`, true)

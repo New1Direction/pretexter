@@ -4054,6 +4054,137 @@
     }
   }
 
+  // ../lib/place-runs.ts
+  function countGaps(text) {
+    const m = text.trim().match(/\s+/g);
+    return m ? m.length : 0;
+  }
+  function placeRuns(lines, opts) {
+    const lineHeight = opts.lineHeight;
+    const ascent = opts.ascent ?? lineHeight * 0.8;
+    const h = opts.align?.h ?? "left";
+    const v = opts.align?.v ?? "top";
+    const mode = opts.writingMode ?? "horizontal-tb";
+    const n = lines.length;
+    const vertical = mode !== "horizontal-tb";
+    const blockAxis = n * lineHeight;
+    const maxWidth = lines.reduce((m, l) => l.width > m ? l.width : m, 0);
+    const blockWidth = vertical ? blockAxis : maxWidth;
+    const blockHeight = vertical ? maxWidth : blockAxis;
+    const inlineBox = opts.width;
+    const blockBox = opts.height;
+    const vOffset = blockBox == null ? 0 : v === "middle" ? (blockBox - blockAxis) / 2 : v === "bottom" ? blockBox - blockAxis : 0;
+    const inlineOffset = (lineWidth) => {
+      if (h === "right" || h === "end")
+        return inlineBox - lineWidth;
+      if (h === "center")
+        return (inlineBox - lineWidth) / 2;
+      return 0;
+    };
+    const runs = lines.map((line, i) => {
+      const isLastLine = i === n - 1;
+      const gaps = countGaps(line.text);
+      const slack = inlineBox - line.width;
+      const slackPerGap = h === "justify" && !isLastLine && gaps > 0 ? slack / gaps : 0;
+      if (!vertical) {
+        const y2 = vOffset + i * lineHeight;
+        const x2 = inlineOffset(line.width);
+        return { text: line.text, x: x2, y: y2, width: line.width, lineIndex: i, baseline: ascent, isLastLine, gaps, slackPerGap, vertical };
+      }
+      const columnFromLeft = mode === "vertical-rl" ? n - 1 - i : i;
+      const x = columnFromLeft * lineHeight;
+      const colInlineOffset = h === "right" || h === "end" ? inlineBox - line.width : h === "center" ? (inlineBox - line.width) / 2 : 0;
+      const y = colInlineOffset;
+      return { text: line.text, x, y, width: line.width, lineIndex: i, baseline: ascent, isLastLine, gaps, slackPerGap, vertical };
+    });
+    return { blockWidth, blockHeight, lineCount: n, writingMode: mode, runs };
+  }
+
+  // ../lib/layout-box.ts
+  function makeLayoutBox(pt) {
+    return function layoutBox(o) {
+      const vertical = !!o.writingMode && o.writingMode !== "horizontal-tb";
+      const wrapBudget = vertical ? o.height ?? o.width : o.width;
+      const prepared = pt.prepareWithSegments(o.text, o.font, o.prepare);
+      const { lines } = pt.layoutWithLines(prepared, wrapBudget, o.lineHeight);
+      return placeRuns(lines.map((l) => ({ text: l.text, width: l.width })), {
+        width: wrapBudget,
+        height: vertical ? o.width : o.height,
+        lineHeight: o.lineHeight,
+        align: o.align,
+        writingMode: o.writingMode,
+        ascent: o.ascent
+      });
+    };
+  }
+
+  // ../lib/render.ts
+  var XML_ESCAPE = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" };
+  function esc(s) {
+    return s.replace(/[&<>"']/g, (c) => XML_ESCAPE[c]);
+  }
+  function parseFont(font) {
+    const style = /\bitalic\b/.test(font) ? "italic" : "normal";
+    const weight = (font.match(/\b([1-9]00|bold|lighter|bolder)\b/) || [, "normal"])[1];
+    const size = (font.match(/(\d*\.?\d+)px/) || [, "16"])[1] + "px";
+    const family = font.slice(font.search(/\d*\.?\d+px/)).replace(/^\S+px\s*/, "").trim() || "sans-serif";
+    return { weight, style, size, family };
+  }
+  function runsToSVG(layout2, style) {
+    const f = parseFont(style.font);
+    const fill = style.fill ?? "#000";
+    const vertical = layout2.writingMode !== "horizontal-tb";
+    const wm = layout2.writingMode === "vertical-lr" ? "vertical-lr" : layout2.writingMode === "vertical-rl" ? "vertical-rl" : "";
+    const tspans = layout2.runs.map((r) => {
+      const x = vertical ? r.x : r.x;
+      const y = vertical ? r.y : r.y + r.baseline;
+      return `    <tspan x="${x.toFixed(2)}" y="${y.toFixed(2)}">${esc(r.text)}</tspan>`;
+    }).join(`
+`);
+    const wmAttr = wm ? ` writing-mode="${wm}"` : "";
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${layout2.blockWidth.toFixed(2)} ${layout2.blockHeight.toFixed(2)}" ` + `width="${layout2.blockWidth.toFixed(2)}" height="${layout2.blockHeight.toFixed(2)}" font-family="${esc(f.family)}" ` + `font-size="${f.size}" font-weight="${f.weight}" font-style="${f.style}" fill="${esc(fill)}">
+` + `  <text${wmAttr}>
+${tspans}
+  </text>
+</svg>`;
+  }
+  function renderRunsToCanvas(ctx, layout2, style) {
+    ctx.font = style.font;
+    ctx.fillStyle = style.fill ?? "#000";
+    ctx.textBaseline = "alphabetic";
+    for (const r of layout2.runs) {
+      ctx.fillText(r.text, r.x, r.y + r.baseline);
+    }
+  }
+  function renderRunsToDOM(doc, parent, layout2, style) {
+    const f = parseFont(style.font);
+    for (const r of layout2.runs) {
+      const el = doc.createElement("div");
+      Object.assign(el.style, {
+        position: "absolute",
+        left: r.x + "px",
+        top: r.y + "px",
+        whiteSpace: "nowrap",
+        font: style.font,
+        fontFamily: f.family,
+        color: style.fill ?? "#000",
+        lineHeight: "1"
+      });
+      el.textContent = r.text;
+      parent.appendChild(el);
+    }
+  }
+
   // browser/pretext-entry.ts
-  globalThis.pretext = { ...exports_layout, rich: exports_rich_inline };
+  var layoutBox = makeLayoutBox(exports_layout);
+  globalThis.pretext = {
+    ...exports_layout,
+    rich: exports_rich_inline,
+    placeRuns,
+    layoutBox,
+    runsToSVG,
+    renderRunsToCanvas,
+    renderRunsToDOM,
+    parseFont
+  };
 })();
