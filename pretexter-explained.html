@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pretexter — explained</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231b1813'/><text x='16' y='24' font-family='Georgia,serif' font-size='23' font-weight='700' text-anchor='middle' fill='%23c8371c'>P</text></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,340..900;1,9..144,340..800&family=Newsreader:ital,opsz,wght@0,6..72,320..560;1,6..72,320..480&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --paper:#f4efe3; --paper-2:#ece4d2; --paper-3:#e3d9c2;
+    --ink:#1b1813; --ink-2:#46402f; --ink-3:#6f6450;
+    --accent:#c8371c; --accent-deep:#9c2a13;
+    --rule:#cdc2a6;
+    --display:"Fraunces",Georgia,"Times New Roman",serif;
+    --body:"Newsreader",Georgia,serif;
+    --mono:"Space Mono",ui-monospace,"SFMono-Regular",monospace;
+    --measure:66ch;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:var(--body); font-optical-sizing:auto;
+    font-size:clamp(17px,1.05vw + 14px,20px); line-height:1.6;
+    letter-spacing:.005em;
+    background-image:
+      radial-gradient(120% 80% at 85% -10%, rgba(200,55,28,.06), transparent 60%),
+      linear-gradient(180deg, var(--paper) 0%, var(--paper-2) 100%);
+    background-attachment:fixed;
+    overflow-x:hidden;
+  }
+  /* paper grain */
+  body::before{
+    content:""; position:fixed; inset:0; z-index:1; pointer-events:none; opacity:.4;
+    mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/></svg>");
+  }
+  .wrap{position:relative; z-index:2; max-width:1180px; margin:0 auto; padding:0 clamp(20px,5vw,72px)}
+
+  /* ---------- masthead ---------- */
+  .masthead{padding:clamp(40px,7vw,96px) 0 clamp(28px,4vw,52px); border-bottom:2px solid var(--ink)}
+  .kicker{
+    font-family:var(--mono); font-size:.74rem; letter-spacing:.32em; text-transform:uppercase;
+    color:var(--accent-deep); display:flex; gap:.9em; align-items:center; flex-wrap:wrap;
+  }
+  .kicker::before{content:""; width:34px; height:2px; background:var(--accent); display:inline-block}
+  h1{
+    font-family:var(--display); font-weight:860; font-size:clamp(4.4rem,17vw,13rem);
+    line-height:.84; letter-spacing:-.035em; margin:.18em 0 .12em; color:var(--ink);
+    font-variation-settings:"opsz" 144,"SOFT" 0,"WONK" 1;
+  }
+  h1 .dot{color:var(--accent)}
+  .lede{
+    font-family:var(--display); font-weight:380; font-size:clamp(1.35rem,2.4vw,2.05rem);
+    line-height:1.28; max-width:24ch; letter-spacing:-.01em; color:var(--ink-2); font-style:italic;
+  }
+  .masthead-grid{display:grid; grid-template-columns:1.5fr 1fr; gap:clamp(20px,4vw,48px); align-items:end}
+  @media(max-width:760px){ .masthead-grid{grid-template-columns:1fr} }
+  .sub{font-size:1.02rem; color:var(--ink-2); max-width:42ch}
+  .sub b{color:var(--ink); font-weight:600}
+  .src{font-family:var(--mono); font-size:.72rem; color:var(--ink-3); margin-top:1.4em; letter-spacing:.02em}
+  .src a{color:var(--accent-deep)}
+
+  /* ---------- the plain-English button ---------- */
+  .cta-row{margin-top:clamp(22px,3vw,34px); display:flex; gap:16px; align-items:center; flex-wrap:wrap}
+  .btn{
+    font-family:var(--mono); font-weight:700; font-size:.86rem; letter-spacing:.04em;
+    text-transform:uppercase; cursor:pointer; border:2px solid var(--ink); color:var(--paper);
+    background:var(--ink); padding:.95em 1.5em; border-radius:999px; position:relative;
+    display:inline-flex; align-items:center; gap:.7em; transition:transform .18s ease, background .2s ease, box-shadow .2s ease;
+    box-shadow:4px 4px 0 var(--accent);
+  }
+  .btn:hover{ background:var(--accent); border-color:var(--accent); transform:translate(-2px,-2px); box-shadow:6px 6px 0 var(--ink) }
+  .btn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink) }
+  .btn .arrow{transition:transform .25s ease}
+  .btn[aria-expanded="true"] .arrow{transform:rotate(90deg)}
+  .btn:focus-visible{outline:3px solid var(--accent-deep); outline-offset:3px}
+  .cta-note{font-family:var(--mono); font-size:.7rem; color:var(--ink-3); letter-spacing:.02em}
+
+  /* ---------- plain-English panel ---------- */
+  .plain{
+    display:grid; grid-template-rows:0fr; opacity:0;
+    transition:grid-template-rows .55s cubic-bezier(.16,1,.3,1), opacity .4s ease, margin .4s ease;
+    margin:0;
+  }
+  .plain.open{grid-template-rows:1fr; opacity:1; margin:clamp(24px,3vw,40px) 0}
+  .plain > .inner{overflow:hidden}
+  .plain-card{
+    background:var(--ink); color:var(--paper); border-radius:18px; padding:clamp(26px,4vw,56px);
+    position:relative; box-shadow:10px 12px 0 var(--paper-3), 10px 12px 0 1px var(--ink);
+  }
+  .plain-card::after{content:"PLAIN ENGLISH"; position:absolute; top:18px; right:22px; font-family:var(--mono); font-size:.62rem; letter-spacing:.3em; color:var(--accent)}
+  .plain-card h2{font-family:var(--display); font-weight:520; font-style:italic; font-size:clamp(1.7rem,3.5vw,2.7rem); line-height:1.1; margin:.1em 0 .5em; letter-spacing:-.02em; max-width:20ch}
+  .analogy{font-family:var(--display); font-weight:360; font-size:clamp(1.15rem,2vw,1.5rem); line-height:1.4; color:#efe7d6; max-width:54ch; border-left:3px solid var(--accent); padding-left:1em; margin:0 0 2em}
+  .twocol{display:grid; grid-template-columns:1fr 1fr; gap:clamp(24px,4vw,56px)}
+  @media(max-width:720px){ .twocol{grid-template-columns:1fr; gap:30px} }
+  .twocol h3{font-family:var(--mono); font-size:.74rem; letter-spacing:.22em; text-transform:uppercase; color:var(--accent); margin:0 0 1em; display:flex; align-items:center; gap:.6em}
+  .twocol h3 .n{color:var(--paper-3)}
+  .plist{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:1.05em}
+  .plist li{position:relative; padding-left:1.7em; font-size:1.02rem; line-height:1.5; color:#e9e0cf;
+    opacity:0; transform:translateY(8px); transition:opacity .5s ease, transform .5s ease}
+  .plain.open .plist li{opacity:1; transform:none}
+  .plist li::before{content:"→"; position:absolute; left:0; color:var(--accent); font-family:var(--mono)}
+  .plist li b{color:#fff; font-weight:600}
+
+  /* ---------- sections ---------- */
+  section{padding:clamp(46px,6vw,92px) 0; border-bottom:1px solid var(--rule)}
+  .sec-head{display:flex; align-items:baseline; gap:1.1em; margin-bottom:clamp(22px,3vw,40px)}
+  .sec-num{font-family:var(--mono); font-size:.8rem; color:var(--accent-deep); letter-spacing:.1em}
+  .sec-title{font-family:var(--display); font-weight:760; font-size:clamp(1.9rem,4.5vw,3.4rem); line-height:.98; letter-spacing:-.025em; margin:0}
+  .prose{font-size:clamp(1.1rem,1.5vw,1.32rem); line-height:1.62; max-width:var(--measure); color:var(--ink-2)}
+  .prose b{color:var(--ink); font-weight:600}
+  .prose .hl{background:linear-gradient(transparent 62%, rgba(200,55,28,.25) 0); padding:0 .05em}
+
+  /* what's inside — cards */
+  .cards{display:grid; grid-template-columns:repeat(auto-fill,minmax(255px,1fr)); gap:2px; background:var(--rule); border:1px solid var(--rule)}
+  .card{background:var(--paper); padding:clamp(22px,2.4vw,30px); position:relative; transition:background .25s ease, transform .25s ease}
+  .card:hover{background:var(--paper-2)}
+  .card .tag{font-family:var(--mono); font-size:.66rem; letter-spacing:.22em; text-transform:uppercase; color:var(--accent-deep)}
+  .card h4{font-family:var(--display); font-weight:600; font-size:1.45rem; letter-spacing:-.015em; margin:.5em 0 .35em; line-height:1.05}
+  .card p{margin:0; font-size:.98rem; line-height:1.5; color:var(--ink-2)}
+  .card .meta{margin-top:.9em; font-family:var(--mono); font-size:.7rem; color:var(--ink-3); letter-spacing:.02em}
+
+  /* stats */
+  .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:clamp(18px,3vw,40px)}
+  .stat .num{font-family:var(--display); font-weight:820; font-size:clamp(3rem,7vw,5.2rem); line-height:.9; letter-spacing:-.03em; font-variation-settings:"opsz" 144}
+  .stat .num .u{color:var(--accent)}
+  .stat .lab{font-family:var(--mono); font-size:.74rem; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-2); margin-top:.6em; max-width:22ch}
+
+  /* try it */
+  .code{font-family:var(--mono); font-size:.86rem; line-height:1.9; background:var(--ink); color:#f0e8d6; border-radius:14px; padding:clamp(20px,2.6vw,30px); overflow-x:auto; box-shadow:6px 6px 0 var(--paper-3)}
+  .code .c{color:#b6a888} .code .a{color:#ef8a6e} .code .k{color:#e9dfc9}
+  .prompt-eg{font-family:var(--display); font-style:italic; font-weight:400; font-size:clamp(1.2rem,2.2vw,1.6rem); line-height:1.4; color:var(--ink); max-width:40ch; margin:1.2em 0 0; padding-left:1em; border-left:3px solid var(--accent)}
+
+  footer{padding:clamp(36px,5vw,64px) 0 clamp(60px,8vw,100px); color:var(--ink-3); font-family:var(--mono); font-size:.74rem; letter-spacing:.02em; line-height:1.8}
+  footer a{color:var(--accent-deep)}
+  footer .big{font-family:var(--display); font-style:italic; font-size:1.2rem; color:var(--ink-2); letter-spacing:0; display:block; margin-bottom:1em}
+
+  /* entrance animation */
+  .rise{opacity:0; transform:translateY(16px); animation:rise .9s cubic-bezier(.16,1,.3,1) forwards}
+  @keyframes rise{to{opacity:1; transform:none}}
+  .d1{animation-delay:.05s}.d2{animation-delay:.16s}.d3{animation-delay:.28s}.d4{animation-delay:.40s}.d5{animation-delay:.52s}
+
+  @media(prefers-reduced-motion:reduce){
+    *{animation:none !important; transition:none !important}
+    .rise{opacity:1; transform:none}
+    .plist li{opacity:1; transform:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===================== MASTHEAD ===================== -->
+  <header class="masthead">
+    <div class="kicker rise d1">An AIO toolkit for <code>@chenglou/pretext</code></div>
+    <div class="masthead-grid">
+      <div>
+        <h1 class="rise d2">Pretexter<span class="dot">.</span></h1>
+        <p class="lede rise d3">Teaching AI agents to lay out text&nbsp;beautifully — and correctly.</p>
+      </div>
+      <div class="rise d4">
+        <p class="sub"><b>pretext</b> is a library that measures &amp; wraps text super-fast without slowing the page. <b>Pretexter</b> is the kit that makes your AI an <b>expert</b> at using it — so text just comes out right.</p>
+        <p class="src">Built on github.com/chenglou/pretext · MIT · verified, 0 invented&nbsp;APIs</p>
+      </div>
+    </div>
+
+    <div class="cta-row rise d5">
+      <button class="btn" id="plainBtn" aria-expanded="false" aria-controls="plain">
+        <span class="label">Explain it in plain English</span>
+        <span class="arrow">→</span>
+      </button>
+      <span class="cta-note">no jargon · what it actually lets you do</span>
+    </div>
+
+    <!-- ===================== PLAIN ENGLISH PANEL ===================== -->
+    <div class="plain" id="plain">
+      <div class="inner">
+        <div class="plain-card">
+          <h2>Imagine handing a master typographer's brain to your AI.</h2>
+          <p class="analogy">Think of <b>pretext</b> as a tape-measure-and-scissors for text that already knows every language on Earth — where each line should break, exactly how tall a paragraph will be. <b>Pretexter</b> hands that tool to your AI, along with the instructions, ready-made recipes, and safety checks to use it like a pro.</p>
+
+          <div class="twocol">
+            <div>
+              <h3><span class="n">A.</span> What your AI agents can do now</h3>
+              <ul class="plist">
+                <li><b>Build text that's right the first time</b> — chat bubbles that hug their words, headlines that always fit, magazine-style columns, text that flows around images.</li>
+                <li><b>Handle every language</b> — Arabic &amp; Hebrew (right-to-left), Chinese/Japanese/Korean, Thai — not just English.</li>
+                <li><b>Catch their own bugs</b> — a built-in checker spots the classic mistakes and says how to fix them.</li>
+                <li><b>Get real, exact numbers</b> — an invisible real browser can measure precisely how tall text will be, so the AI never guesses.</li>
+                <li><b>Never make things up</b> — every snippet is checked against the real library.</li>
+              </ul>
+            </div>
+            <div>
+              <h3><span class="n">B.</span> What it means for you &amp; other people</h3>
+              <ul class="plist">
+                <li><b>Just ask in plain words</b> — “make this label never overflow,” “balance this heading,” “lay this out in two columns” — and get production-quality results.</li>
+                <li><b>Smoother, flicker-free screens</b> — the AI measures text without making the page lag or jump.</li>
+                <li><b>Works wherever you build</b> — web pages, React, &lt;canvas&gt;, SVG, or on a server.</li>
+                <li><b>Plug it into your tools</b> — connect it to Claude Code or Cursor and they instantly become typography experts.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================== 01 IN ONE BREATH ===================== -->
+  <section>
+    <div class="sec-head"><span class="sec-num">01</span><h2 class="sec-title">In one breath</h2></div>
+    <p class="prose">Laying out text on screens is deceptively hard — and slow, if you ask the browser to measure it. The <b>pretext</b> library solves that: it figures out line breaks, line counts and heights with pure math, in any language. The catch is that using it <em>well</em> takes real expertise. <b class="hl">Pretexter packages that expertise</b> so an AI agent can pick it up instantly — and turn “make this text look good” into code that actually does.</p>
+  </section>
+
+  <!-- ===================== 02 WHAT'S INSIDE ===================== -->
+  <section>
+    <div class="sec-head"><span class="sec-num">02</span><h2 class="sec-title">What's inside the kit</h2></div>
+    <div class="cards">
+      <div class="card"><div class="tag">The brain</div><h4>Knowledge layer</h4><p>One source of truth: the exact API, 15 ready-made recipes, and a catalog of 11 common mistakes.</p><div class="meta">api · recipes · pitfalls · typography</div></div>
+      <div class="card"><div class="tag">Auto-skills</div><h4>6 skills</h4><p>The AI auto-loads the right know-how: measuring, manual layout, rich inline, the artful “typography” layer, and multilingual.</p><div class="meta">hub + 5 spokes</div></div>
+      <div class="card"><div class="tag">Shortcuts</div><h4>4 commands</h4><p>One-liners to scaffold, review, demo, or explain pretext work.</p><div class="meta">/pretext-new · review · demo · explain</div></div>
+      <div class="card"><div class="tag">Teamwork</div><h4>Reviewer + 2 workflows</h4><p>A code-reviewer agent, plus multi-agent pipelines that design→build→review and audit whole codebases.</p><div class="meta">build · audit</div></div>
+      <div class="card"><div class="tag">Safety net</div><h4>The linter</h4><p>Automatically flags the classic text-layout bugs in code — with the line number and the fix.</p><div class="meta">11 footguns · no false alarms</div></div>
+      <div class="card"><div class="tag">Plug-in</div><h4>MCP server</h4><p>Other AI tools (Claude Code, Cursor…) connect to it and instantly get the API, recipes, and the linter.</p><div class="meta">runs anywhere · zero install</div></div>
+      <div class="card"><div class="tag">Ground truth</div><h4>Real browser engine</h4><p>On demand, runs a real headless browser to return <em>exact</em> measurements — not estimates.</p><div class="meta">Phase 2 · headless Chromium</div></div>
+      <div class="card"><div class="tag">Reference</div><h4>Offline source</h4><p>A pinned, unmodified copy of the real library + its best demos, so the AI checks facts, never guesses.</p><div class="meta">vendored · MIT</div></div>
+    </div>
+  </section>
+
+  <!-- ===================== 03 BY THE NUMBERS ===================== -->
+  <section>
+    <div class="sec-head"><span class="sec-num">03</span><h2 class="sec-title">By the numbers</h2></div>
+    <div class="stats">
+      <div class="stat"><div class="num">6</div><div class="lab">auto-triggering skills</div></div>
+      <div class="stat"><div class="num">15</div><div class="lab">ready-made recipes</div></div>
+      <div class="stat"><div class="num">11</div><div class="lab">bugs the linter catches</div></div>
+      <div class="stat"><div class="num">4<span class="u">+</span></div><div class="lab">render targets: DOM, Canvas, SVG, server</div></div>
+      <div class="stat"><div class="num">0</div><div class="lab">invented APIs — every line verified</div></div>
+    </div>
+  </section>
+
+  <!-- ===================== 04 TRY IT ===================== -->
+  <section>
+    <div class="sec-head"><span class="sec-num">04</span><h2 class="sec-title">Using it</h2></div>
+    <p class="prose" style="margin-bottom:1.5em">Drop it into Claude Code and the skills, commands, and the MCP server light up automatically:</p>
+    <div class="code"><span class="c"># load the toolkit — skills auto-trigger, the MCP server auto-connects</span><br><span class="k">claude</span> <span class="a">--plugin-dir</span> ./pretexter</div>
+    <p class="prose" style="margin-top:1.8em">Then you just talk to it like a person:</p>
+    <p class="prompt-eg">“Build me a chat bubble that hugs its text, and a headline that always fits on two balanced lines.”</p>
+  </section>
+
+  <!-- ===================== FOOTER ===================== -->
+  <footer>
+    <span class="big">Measure a lot. Render once. Make it beautiful.</span>
+    Pretexter · an AIO skills + workflows + MCP toolkit for <a href="https://github.com/chenglou/pretext">@chenglou/pretext</a><br>
+    Built on the unmodified pretext source (MIT). The library does the math; Pretexter teaches the craft.
+  </footer>
+
+</div>
+
+<script>
+  (function(){
+    var btn = document.getElementById('plainBtn');
+    var panel = document.getElementById('plain');
+    var label = btn.querySelector('.label');
+    var open = false;
+    function set(state){
+      open = state;
+      panel.classList.toggle('open', open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      label.textContent = open ? 'Hide the plain-English version' : 'Explain it in plain English';
+      // stagger the list items when opening
+      if(open){
+        var items = panel.querySelectorAll('.plist li');
+        items.forEach(function(li,i){ li.style.transitionDelay = (0.12 + i*0.06) + 's'; });
+        // bring the panel into view on smaller screens
+        setTimeout(function(){
+          if(window.innerWidth < 900){ panel.scrollIntoView({behavior:'smooth', block:'start'}); }
+        }, 120);
+      } else {
+        panel.querySelectorAll('.plist li').forEach(function(li){ li.style.transitionDelay = '0s'; });
+      }
+    }
+    btn.addEventListener('click', function(){ set(!open); });
+  })();
+</script>
+</body>
+</html>

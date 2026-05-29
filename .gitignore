@@ -3,3 +3,4 @@ dist/
 site/
 .DS_Store
 *.log
+.playwright-mcp/
