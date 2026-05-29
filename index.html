@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pretexter</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231b1813'/><text x='16' y='24' font-family='Georgia,serif' font-size='23' font-weight='700' text-anchor='middle' fill='%23c8371c'>P</text></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,340..900;1,9..144,340..800&family=Newsreader:ital,opsz,wght@0,6..72,320..560&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --paper:#f4efe3; --paper-2:#ece4d2; --paper-3:#e3d9c2;
+    --ink:#1b1813; --ink-2:#46402f; --ink-3:#6f6450;
+    --accent:#c8371c; --accent-deep:#9c2a13; --rule:#cdc2a6;
+    --display:"Fraunces",Georgia,serif; --body:"Newsreader",Georgia,serif; --mono:"Space Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; background:var(--paper); color:var(--ink);
+    font-family:var(--body); font-optical-sizing:auto; font-size:19px; line-height:1.6;
+    background-image:radial-gradient(120% 80% at 85% -10%, rgba(200,55,28,.07), transparent 60%), linear-gradient(180deg, var(--paper), var(--paper-2));
+    background-attachment:fixed; overflow-x:hidden;
+    display:flex; flex-direction:column;
+  }
+  body::before{content:""; position:fixed; inset:0; z-index:1; pointer-events:none; opacity:.4; mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/></svg>");}
+  .wrap{position:relative; z-index:2; width:100%; max-width:1080px; margin:0 auto; padding:clamp(44px,8vw,104px) clamp(20px,5vw,72px) clamp(40px,6vw,72px); flex:1}
+
+  .kicker{font-family:var(--mono); font-size:.74rem; letter-spacing:.32em; text-transform:uppercase; color:var(--accent-deep); display:flex; gap:.9em; align-items:center}
+  .kicker::before{content:""; width:34px; height:2px; background:var(--accent); display:inline-block}
+  h1{font-family:var(--display); font-weight:860; font-size:clamp(4.5rem,18vw,13rem); line-height:.82; letter-spacing:-.04em; margin:.14em 0 .1em; font-variation-settings:"opsz" 144,"SOFT" 0,"WONK" 1}
+  h1 .dot{color:var(--accent)}
+  .tagline{font-family:var(--display); font-style:italic; font-weight:380; font-size:clamp(1.3rem,2.6vw,2rem); line-height:1.3; max-width:34ch; color:var(--ink-2); margin:.2em 0 0}
+  .meta{font-family:var(--mono); font-size:.72rem; letter-spacing:.04em; color:var(--ink-3); margin-top:1.6em}
+  .meta b{color:var(--accent-deep)}
+
+  .nav{margin-top:clamp(36px,5vw,60px); display:grid; grid-template-columns:repeat(3,1fr); gap:2px; background:var(--rule); border:1px solid var(--rule)}
+  @media(max-width:760px){ .nav{grid-template-columns:1fr} }
+  .nav a{display:flex; flex-direction:column; gap:.5em; background:var(--paper); padding:clamp(24px,3vw,38px); text-decoration:none; color:var(--ink); transition:background .25s ease, transform .25s ease; position:relative}
+  .nav a:hover{background:var(--paper-2)}
+  .nav a:focus-visible{outline:3px solid var(--accent-deep); outline-offset:-3px}
+  .nav .n{font-family:var(--mono); font-size:.72rem; letter-spacing:.18em; color:var(--accent-deep)}
+  .nav h2{font-family:var(--display); font-weight:640; font-size:1.65rem; line-height:1.05; letter-spacing:-.02em; margin:.2em 0 .15em}
+  .nav p{margin:0; font-size:.98rem; line-height:1.5; color:var(--ink-2); flex:1}
+  .nav .go{font-family:var(--mono); font-size:.74rem; letter-spacing:.06em; color:var(--accent-deep); margin-top:1em; transition:transform .2s ease}
+  .nav a:hover .go{transform:translateX(4px)}
+
+  footer{position:relative; z-index:2; padding:0 clamp(20px,5vw,72px) clamp(40px,6vw,64px); font-family:var(--mono); font-size:.72rem; letter-spacing:.02em; color:var(--ink-3); line-height:1.8; max-width:1080px; margin:0 auto; width:100%}
+  footer a{color:var(--accent-deep)}
+
+  .rise{opacity:0; transform:translateY(16px); animation:rise .9s cubic-bezier(.16,1,.3,1) forwards}
+  @keyframes rise{to{opacity:1; transform:none}}
+  .d1{animation-delay:.05s}.d2{animation-delay:.16s}.d3{animation-delay:.28s}.d4{animation-delay:.42s}
+  @media(prefers-reduced-motion:reduce){ *{animation:none !important; transition:none !important} .rise{opacity:1; transform:none} }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="kicker rise d1">An AIO toolkit for <code>@chenglou/pretext</code></div>
+    <h1 class="rise d2">Pretexter<span class="dot">.</span></h1>
+    <p class="tagline rise d3">Teaching AI agents to measure, render, shape &amp; tune text — beautifully, and correctly.</p>
+    <p class="meta rise d3">9 skills · 9 MCP tools · 29 recipes · pure lib kit · verified, <b>0 invented APIs</b></p>
+
+    <nav class="nav rise d4">
+      <a href="pretexter-explained.html">
+        <span class="n">01</span>
+        <h2>The toolkit, explained</h2>
+        <p>What pretext is, and what the toolkit gives your agents. The best place to start.</p>
+        <span class="go">read →</span>
+      </a>
+      <a href="pretexter-capabilities.html">
+        <span class="n">02</span>
+        <h2>Render · Shape · See</h2>
+        <p>The high-level layout box, four renderers (DOM/SVG/Canvas/WebGL), per-glyph metrics &amp; shaping, vertical/CJK, and a real PNG preview.</p>
+        <span class="go">read →</span>
+      </a>
+      <a href="pretexter-toolkit.html">
+        <span class="n">03</span>
+        <h2>The complete tour</h2>
+        <p>Every capability, all 9 tools, and everything in the box — the grand tour.</p>
+        <span class="go">read →</span>
+      </a>
+    </nav>
+  </div>
+
+  <footer class="rise d4">
+    Pretexter · built on <a href="https://github.com/chenglou/pretext">@chenglou/pretext</a> (MIT). The library does the math; Pretexter teaches the craft.
+  </footer>
+</body>
+</html>
