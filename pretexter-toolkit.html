@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pretexter — the complete toolkit</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231b1813'/><text x='16' y='24' font-family='Georgia,serif' font-size='23' font-weight='700' text-anchor='middle' fill='%23c8371c'>P</text></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,340..900;1,9..144,340..800&family=Newsreader:ital,opsz,wght@0,6..72,320..560;1,6..72,320..480&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --paper:#f4efe3; --paper-2:#ece4d2; --paper-3:#e3d9c2;
+    --ink:#1b1813; --ink-2:#46402f; --ink-3:#6f6450;
+    --accent:#c8371c; --accent-deep:#9c2a13;
+    --rule:#cdc2a6;
+    --display:"Fraunces",Georgia,"Times New Roman",serif;
+    --body:"Newsreader",Georgia,serif;
+    --mono:"Space Mono",ui-monospace,"SFMono-Regular",monospace;
+    --measure:66ch;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:var(--body); font-optical-sizing:auto;
+    font-size:clamp(17px,1.05vw + 14px,20px); line-height:1.6; letter-spacing:.005em;
+    background-image:
+      radial-gradient(120% 80% at 85% -10%, rgba(200,55,28,.06), transparent 60%),
+      linear-gradient(180deg, var(--paper) 0%, var(--paper-2) 100%);
+    background-attachment:fixed; overflow-x:hidden;
+  }
+  body::before{
+    content:""; position:fixed; inset:0; z-index:1; pointer-events:none; opacity:.4; mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/></svg>");
+  }
+  .wrap{position:relative; z-index:2; max-width:1180px; margin:0 auto; padding:0 clamp(20px,5vw,72px)}
+
+  .masthead{padding:clamp(40px,7vw,96px) 0 clamp(28px,4vw,52px); border-bottom:2px solid var(--ink)}
+  .kicker{font-family:var(--mono); font-size:.74rem; letter-spacing:.32em; text-transform:uppercase; color:var(--accent-deep); display:flex; gap:.9em; align-items:center; flex-wrap:wrap}
+  .kicker::before{content:""; width:34px; height:2px; background:var(--accent); display:inline-block}
+  h1{font-family:var(--display); font-weight:860; font-size:clamp(3.6rem,13vw,10rem); line-height:.84; letter-spacing:-.035em; margin:.16em 0 .12em; color:var(--ink); font-variation-settings:"opsz" 144,"SOFT" 0,"WONK" 1}
+  h1 .dot{color:var(--accent)}
+  .lede{font-family:var(--display); font-weight:380; font-size:clamp(1.35rem,2.4vw,2.05rem); line-height:1.28; max-width:26ch; letter-spacing:-.01em; color:var(--ink-2); font-style:italic}
+  .masthead-grid{display:grid; grid-template-columns:1.5fr 1fr; gap:clamp(20px,4vw,48px); align-items:end}
+  @media(max-width:760px){ .masthead-grid{grid-template-columns:1fr} }
+  .sub{font-size:1.02rem; color:var(--ink-2); max-width:44ch}
+  .sub b{color:var(--ink); font-weight:600}
+  .src{font-family:var(--mono); font-size:.72rem; color:var(--ink-3); margin-top:1.4em; letter-spacing:.02em}
+
+  .cta-row{margin-top:clamp(22px,3vw,34px); display:flex; gap:16px; align-items:center; flex-wrap:wrap}
+  .btn{font-family:var(--mono); font-weight:700; font-size:.86rem; letter-spacing:.04em; text-transform:uppercase; cursor:pointer; border:2px solid var(--ink); color:var(--paper); background:var(--ink); padding:.95em 1.5em; border-radius:999px; position:relative; display:inline-flex; align-items:center; gap:.7em; transition:transform .18s ease, background .2s ease, box-shadow .2s ease; box-shadow:4px 4px 0 var(--accent)}
+  .btn:hover{ background:var(--accent); border-color:var(--accent); transform:translate(-2px,-2px); box-shadow:6px 6px 0 var(--ink) }
+  .btn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink) }
+  .btn .arrow{transition:transform .25s ease}
+  .btn[aria-expanded="true"] .arrow{transform:rotate(90deg)}
+  .btn:focus-visible{outline:3px solid var(--accent-deep); outline-offset:3px}
+  .cta-note{font-family:var(--mono); font-size:.7rem; color:var(--ink-3); letter-spacing:.02em}
+
+  .plain{display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .55s cubic-bezier(.16,1,.3,1), opacity .4s ease, margin .4s ease; margin:0}
+  .plain.open{grid-template-rows:1fr; opacity:1; margin:clamp(24px,3vw,40px) 0}
+  .plain > .inner{overflow:hidden}
+  .plain-card{background:var(--ink); color:var(--paper); border-radius:18px; padding:clamp(26px,4vw,56px); position:relative; box-shadow:10px 12px 0 var(--paper-3), 10px 12px 0 1px var(--ink)}
+  .plain-card::after{content:"PLAIN ENGLISH"; position:absolute; top:18px; right:22px; font-family:var(--mono); font-size:.62rem; letter-spacing:.3em; color:var(--accent)}
+  .plain-card h2{font-family:var(--display); font-weight:520; font-style:italic; font-size:clamp(1.7rem,3.5vw,2.7rem); line-height:1.1; margin:.1em 0 .5em; letter-spacing:-.02em; max-width:22ch}
+  .analogy{font-family:var(--display); font-weight:360; font-size:clamp(1.15rem,2vw,1.5rem); line-height:1.4; color:#efe7d6; max-width:56ch; border-left:3px solid var(--accent); padding-left:1em; margin:0 0 2em}
+  .twocol{display:grid; grid-template-columns:1fr 1fr; gap:clamp(24px,4vw,56px)}
+  @media(max-width:720px){ .twocol{grid-template-columns:1fr; gap:30px} }
+  .twocol h3{font-family:var(--mono); font-size:.74rem; letter-spacing:.22em; text-transform:uppercase; color:var(--accent); margin:0 0 1em}
+  .plist{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:1.05em}
+  .plist li{position:relative; padding-left:1.7em; font-size:1.02rem; line-height:1.5; color:#e9e0cf; opacity:0; transform:translateY(8px); transition:opacity .5s ease, transform .5s ease}
+  .plain.open .plist li{opacity:1; transform:none}
+  .plist li::before{content:"→"; position:absolute; left:0; color:var(--accent); font-family:var(--mono)}
+  .plist li b{color:#fff; font-weight:600}
+
+  section{padding:clamp(46px,6vw,92px) 0; border-bottom:1px solid var(--rule)}
+  .sec-head{display:flex; align-items:baseline; gap:1.1em; margin-bottom:clamp(22px,3vw,40px)}
+  .sec-num{font-family:var(--mono); font-size:.8rem; color:var(--accent-deep); letter-spacing:.1em}
+  .sec-title{font-family:var(--display); font-weight:760; font-size:clamp(1.9rem,4.5vw,3.4rem); line-height:.98; letter-spacing:-.025em; margin:0}
+  .prose{font-size:clamp(1.1rem,1.5vw,1.32rem); line-height:1.62; max-width:var(--measure); color:var(--ink-2)}
+  .prose b{color:var(--ink); font-weight:600}
+  .prose .hl{background:linear-gradient(transparent 62%, rgba(200,55,28,.25) 0); padding:0 .05em}
+
+  .cards{display:grid; grid-template-columns:repeat(auto-fill,minmax(258px,1fr)); gap:2px; background:var(--rule); border:1px solid var(--rule)}
+  .card{background:var(--paper); padding:clamp(22px,2.4vw,30px); position:relative; transition:background .25s ease}
+  .card:hover{background:var(--paper-2)}
+  .card .tag{font-family:var(--mono); font-size:.66rem; letter-spacing:.22em; text-transform:uppercase; color:var(--accent-deep)}
+  .card h4{font-family:var(--display); font-weight:600; font-size:1.4rem; letter-spacing:-.015em; margin:.5em 0 .35em; line-height:1.05}
+  .card p{margin:0; font-size:.97rem; line-height:1.5; color:var(--ink-2)}
+  .card .meta{margin-top:.9em; font-family:var(--mono); font-size:.68rem; color:var(--ink-3); letter-spacing:.02em}
+
+  .tools{display:flex; flex-direction:column; gap:2px; background:var(--rule); border:1px solid var(--rule)}
+  .tool{background:var(--paper); padding:clamp(14px,1.8vw,20px) clamp(18px,2.2vw,26px); display:grid; grid-template-columns:minmax(180px,auto) 1fr auto; gap:1.2em; align-items:center}
+  @media(max-width:680px){ .tool{grid-template-columns:1fr; gap:.3em} }
+  .tool code{font-family:var(--mono); font-size:.84rem; color:var(--ink); font-weight:700}
+  .tool p{margin:0; font-size:.95rem; color:var(--ink-2); line-height:1.4}
+  .badge{font-family:var(--mono); font-size:.6rem; letter-spacing:.12em; text-transform:uppercase; padding:.3em .7em; border-radius:999px; white-space:nowrap}
+  .b1{background:var(--paper-3); color:var(--ink-2)}
+  .b2{background:var(--ink); color:var(--paper)}
+
+  .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(128px,1fr)); gap:clamp(16px,2.6vw,36px)}
+  .stat .num{font-family:var(--display); font-weight:820; font-size:clamp(2.6rem,6vw,4.6rem); line-height:.9; letter-spacing:-.03em; font-variation-settings:"opsz" 144}
+  .stat .num .u{color:var(--accent)}
+  .stat .lab{font-family:var(--mono); font-size:.7rem; letter-spacing:.07em; text-transform:uppercase; color:var(--ink-2); margin-top:.55em; max-width:20ch}
+
+  .phases{display:grid; grid-template-columns:1fr 1fr; gap:2px; background:var(--rule); border:1px solid var(--rule)}
+  @media(max-width:680px){ .phases{grid-template-columns:1fr} }
+  .phase{background:var(--paper); padding:clamp(24px,3vw,38px)}
+  .phase h4{font-family:var(--display); font-weight:680; font-size:1.5rem; margin:0 0 .2em; letter-spacing:-.015em}
+  .phase .k{font-family:var(--mono); font-size:.68rem; letter-spacing:.18em; text-transform:uppercase; color:var(--accent-deep)}
+  .phase p{font-size:1rem; line-height:1.55; color:var(--ink-2); margin:.7em 0 0}
+
+  footer{padding:clamp(36px,5vw,64px) 0 clamp(60px,8vw,100px); color:var(--ink-3); font-family:var(--mono); font-size:.74rem; letter-spacing:.02em; line-height:1.9}
+  footer a{color:var(--accent-deep)}
+  footer .big{font-family:var(--display); font-style:italic; font-size:1.2rem; color:var(--ink-2); letter-spacing:0; display:block; margin-bottom:1em}
+  .trio{display:flex; gap:1.5em; flex-wrap:wrap; margin-top:.4em}
+
+  .rise{opacity:0; transform:translateY(16px); animation:rise .9s cubic-bezier(.16,1,.3,1) forwards}
+  @keyframes rise{to{opacity:1; transform:none}}
+  .d1{animation-delay:.05s}.d2{animation-delay:.16s}.d3{animation-delay:.28s}.d4{animation-delay:.40s}.d5{animation-delay:.52s}
+  @media(prefers-reduced-motion:reduce){ *{animation:none !important; transition:none !important} .rise{opacity:1; transform:none} .plist li{opacity:1; transform:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="kicker rise d1">The complete toolkit · everything pretext can do</div>
+    <div class="masthead-grid">
+      <div>
+        <h1 class="rise d2">Pretexter<span class="dot">.</span></h1>
+        <p class="lede rise d3">One library for measuring &amp; laying out text — and a whole toolkit that makes AI fluent in it.</p>
+      </div>
+      <div class="rise d4">
+        <p class="sub"><b>pretext</b> measures &amp; lays out text without DOM reflow. <b>Pretexter</b> wraps it in skills, recipes, a pure layout kit, and a 9-tool MCP server so an agent can measure, render, shape, and tune text — correctly, in any language, on any surface.</p>
+        <p class="src">9 skills · 9 MCP tools · 29 recipes · verified, 0 invented APIs</p>
+      </div>
+    </div>
+    <div class="cta-row rise d5">
+      <button class="btn" id="plainBtn" aria-expanded="false" aria-controls="plain"><span class="label">Explain it in plain English</span><span class="arrow">→</span></button>
+      <span class="cta-note">no jargon · the whole thing, simply</span>
+    </div>
+
+    <div class="plain" id="plain">
+      <div class="inner">
+        <div class="plain-card">
+          <h2>A text-layout brain — measure, draw, shape, and tune — handed to your AI.</h2>
+          <p class="analogy"><b>pretext</b> is a tape-measure-and-scissors for text that knows every language and never slows the page down. <b>Pretexter</b> is everything around it: the instructions, the ready-made recipes, the safety checks, and a set of tools an AI can call to lay out, render, and perfect text — so when you ask for something beautiful, it just works.</p>
+          <div class="twocol">
+            <div>
+              <h3>What your AI agents can do now</h3>
+              <ul class="plist">
+                <li><b>Measure text instantly</b> — how tall, how many lines, does it overflow — without slowing the page.</li>
+                <li><b>Lay it out &amp; draw it</b> — into a box with alignment, then paint it to a web page, SVG, canvas, or WebGL.</li>
+                <li><b>Handle every language</b> — right-to-left, Chinese/Japanese/Korean, vertical text, accents &amp; ligatures.</li>
+                <li><b>Measure every glyph</b> and even run a real text-shaping engine (HarfBuzz).</li>
+                <li><b>Work hand-in-glove with CSS</b> — match your styles exactly, kill layout-shift jank, balance headlines, fit text to a box.</li>
+                <li><b>Check its own work</b> — a linter catches the classic bugs, and a real browser returns exact numbers + a PNG preview.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>What it means for you &amp; other people</h3>
+              <ul class="plist">
+                <li><b>Ask in plain words</b> — “center this headline, never let it overflow, and show me” — and get production-quality results.</li>
+                <li><b>Beautiful typography by default</b> — balanced lines, even rhythm, no orphaned words, no flicker.</li>
+                <li><b>Works everywhere you build</b> — HTML, React, canvas, SVG, WebGL, or a server.</li>
+                <li><b>Plug it into your tools</b> — Claude Code, Cursor — and they become typography experts instantly.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 01 EVERYTHING YOU CAN DO -->
+  <section>
+    <div class="sec-head"><span class="sec-num">01</span><h2 class="sec-title">Everything you can do</h2></div>
+    <p class="prose" style="margin-bottom:clamp(24px,3vw,40px)">Eight families of capability, from raw measurement to pixel-perfect, CSS-aware output:</p>
+    <div class="cards">
+      <div class="card"><div class="tag">Measure</div><h4>No-reflow measurement</h4><p>Wrapped height, line count, overflow checks, list virtualization, masonry heights, server-side sizing — pure arithmetic, zero DOM.</p><div class="meta">pretext-measure</div></div>
+      <div class="card"><div class="tag">Lay out</div><h4>Manual line layout</h4><p>Lay out lines yourself for Canvas/SVG: float-aware flow, shrink-wrap, balanced widths, per-line cursors.</p><div class="meta">pretext-manual-layout</div></div>
+      <div class="card"><div class="tag">Inline</div><h4>Rich inline flow</h4><p>Mixed fonts with atomic chips, mentions, and code spans, with browser-correct whitespace collapse.</p><div class="meta">pretext-rich-inline</div></div>
+      <div class="card"><div class="tag">Beauty</div><h4>Typography</h4><p>Balanced rag, justification, vertical rhythm, masonry, editorial composition, and variable-font type art.</p><div class="meta">pretext-typography</div></div>
+      <div class="card"><div class="tag">Language</div><h4>Multilingual / i18n</h4><p>RTL &amp; bidi, CJK keep-all, South-East-Asian scripts, soft hyphens, locale-aware breaking.</p><div class="meta">pretext-i18n</div></div>
+      <div class="card"><div class="tag">Render</div><h4>Layout box + 4 renderers</h4><p>One call to lay text into a box with alignment, then draw to DOM, SVG, Canvas, or WebGL — plus vertical/CJK.</p><div class="meta">pretext-render</div></div>
+      <div class="card"><div class="tag">Shape</div><h4>Per-glyph metrics &amp; shaping</h4><p>Canvas TextMetrics, real DOM Range boxes, and true HarfBuzz shaping (glyph ids, advances, offsets).</p><div class="meta">pretext-shaping</div></div>
+      <div class="card"><div class="tag">CSS</div><h4>CSS superpowers</h4><p>Sync to getComputedStyle, kill CLS with @font-face fallback metrics, uncapped balance/pretty, fit-to-box, intrinsic sizes.</p><div class="meta">pretext-css</div></div>
+    </div>
+  </section>
+
+  <!-- 02 THE 9 TOOLS -->
+  <section>
+    <div class="sec-head"><span class="sec-num">02</span><h2 class="sec-title">The 9 tools agents can call</h2></div>
+    <p class="prose" style="margin-bottom:clamp(22px,3vw,36px)">A bundled MCP server any agent (Claude Code, Cursor…) connects to. Five run anywhere; four spin up a real headless browser for ground truth.</p>
+    <div class="tools">
+      <div class="tool"><code>pretext_api_reference</code><p>the exact, verified API</p><span class="badge b1">anywhere</span></div>
+      <div class="tool"><code>pretext_recipe</code><p>a vetted recipe (29 available)</p><span class="badge b1">anywhere</span></div>
+      <div class="tool"><code>pretext_pitfalls</code><p>the 11-footgun catalog</p><span class="badge b1">anywhere</span></div>
+      <div class="tool"><code>pretext_lint</code><p>static lint — line numbers + fixes, never runs the code</p><span class="badge b1">anywhere</span></div>
+      <div class="tool"><code>pretext_catalog</code><p>lists tools, recipes, pitfalls, resources</p><span class="badge b1">anywhere</span></div>
+      <div class="tool"><code>pretext_layout_run</code><p>real { height, lineCount, lines } from the live engine</p><span class="badge b2">real Chromium</span></div>
+      <div class="tool"><code>pretext_glyph_metrics</code><p>TextMetrics + per-grapheme boxes + HarfBuzz shaping</p><span class="badge b2">real Chromium</span></div>
+      <div class="tool"><code>pretext_render_preview</code><p>lays out + renders text, returns a PNG you can see</p><span class="badge b2">real Chromium</span></div>
+      <div class="tool"><code>pretext_font_fallback</code><p>emits zero-CLS @font-face override CSS</p><span class="badge b2">real Chromium</span></div>
+    </div>
+  </section>
+
+  <!-- 03 WHAT'S IN THE BOX -->
+  <section>
+    <div class="sec-head"><span class="sec-num">03</span><h2 class="sec-title">What's in the box</h2></div>
+    <div class="cards">
+      <div class="card"><div class="tag">The brain</div><h4>Knowledge layer</h4><p>One source of truth: the exact API, 29 recipes, 11 pitfalls, and the typography techniques.</p><div class="meta">knowledge/</div></div>
+      <div class="card"><div class="tag">Ground truth</div><h4>Curated reference</h4><p>An unmodified, pinned copy of the real pretext source + its best demos, so the AI checks facts.</p><div class="meta">reference/ · MIT</div></div>
+      <div class="card"><div class="tag">Auto-skills</div><h4>9 skills</h4><p>A hub that routes to 8 focused spokes — measure, manual-layout, rich-inline, typography, i18n, render, shaping, css.</p><div class="meta">skills/</div></div>
+      <div class="card"><div class="tag">Code kit</div><h4>Pure lib (7 modules)</h4><p>placeRuns, layoutBox, renderers, cssSync, font-fallback, balance, css-bridge — dependency-free &amp; unit-tested.</p><div class="meta">lib/</div></div>
+      <div class="card"><div class="tag">Plug-in</div><h4>MCP server (9 tools)</h4><p>Zero-install bundle; serves the knowledge + linter anywhere, and runs real Chromium for ground truth.</p><div class="meta">mcp/</div></div>
+      <div class="card"><div class="tag">Shortcuts</div><h4>Commands + reviewer</h4><p>/pretext-new · review · demo · explain, plus a pretext-reviewer subagent.</p><div class="meta">commands/ · agents/</div></div>
+      <div class="card"><div class="tag">Teamwork</div><h4>2 workflows</h4><p>Multi-agent pipelines: design→build→review, and audit a whole codebase's pretext usage.</p><div class="meta">workflows/</div></div>
+      <div class="card"><div class="tag">Proof</div><h4>Verified</h4><p>0 invented APIs, every link resolves, the lib + linter are unit-tested, and the browser tools are checked in real Chromium.</p><div class="meta">tests · tsc · smoke</div></div>
+    </div>
+  </section>
+
+  <!-- 04 BY THE NUMBERS -->
+  <section>
+    <div class="sec-head"><span class="sec-num">04</span><h2 class="sec-title">By the numbers</h2></div>
+    <div class="stats">
+      <div class="stat"><div class="num">9</div><div class="lab">auto-triggering skills</div></div>
+      <div class="stat"><div class="num">9</div><div class="lab">MCP tools (4 real Chromium)</div></div>
+      <div class="stat"><div class="num">29</div><div class="lab">vetted recipes</div></div>
+      <div class="stat"><div class="num">4</div><div class="lab">render targets, one layout</div></div>
+      <div class="stat"><div class="num">11</div><div class="lab">bugs the linter catches</div></div>
+      <div class="stat"><div class="num">0</div><div class="lab">invented APIs — all verified</div></div>
+    </div>
+  </section>
+
+  <!-- 05 TWO PHASES -->
+  <section>
+    <div class="sec-head"><span class="sec-num">05</span><h2 class="sec-title">Two phases</h2></div>
+    <div class="phases">
+      <div class="phase"><span class="k">Phase 1 · runs anywhere</span><h4>Knowledge + linter</h4><p>The API, recipes, pitfalls, and a static pretext linter — a single zero-install bundle that runs under plain <code>node</code> with no browser. This is the everyday brain.</p></div>
+      <div class="phase"><span class="k">Phase 2 · real Chromium (gated)</span><h4>Ground truth</h4><p>Opt in and four tools spin up headless Chromium — the same engine the library validates against — for exact measurements, per-glyph shaping, PNG previews, and zero-CLS font CSS.</p></div>
+    </div>
+  </section>
+
+  <!-- 06 USING IT -->
+  <section>
+    <div class="sec-head"><span class="sec-num">06</span><h2 class="sec-title">Using it</h2></div>
+    <p class="prose" style="margin-bottom:1.2em">Drop it into Claude Code — skills &amp; commands auto-trigger, the MCP server auto-connects — then just talk to it:</p>
+    <p class="prose" style="font-family:var(--display); font-style:italic; color:var(--ink); border-left:3px solid var(--accent); padding-left:1em; max-width:46ch">“Lay this article into two balanced columns, match my CSS exactly, generate a zero-CLS fallback font, and show me a preview.”</p>
+  </section>
+
+  <footer>
+    <span class="big">Measure. Place. Render. Shape. Tune. See.</span>
+    Pretexter · an AIO skills + workflows + lib + MCP toolkit for <a href="https://github.com/chenglou/pretext">@chenglou/pretext</a> (MIT).<br>
+    The library does the math; Pretexter teaches the craft — all the way to pixels.
+    <div class="trio">
+      <a href="pretexter-explained.html">① the toolkit, explained</a>
+      <a href="pretexter-capabilities.html">② render · shape · see</a>
+      <a href="pretexter-toolkit.html">③ the complete tour (you are here)</a>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+  (function(){
+    var btn = document.getElementById('plainBtn');
+    var panel = document.getElementById('plain');
+    var label = btn.querySelector('.label');
+    var open = false;
+    function set(state){
+      open = state;
+      panel.classList.toggle('open', open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      label.textContent = open ? 'Hide the plain-English version' : 'Explain it in plain English';
+      if(open){
+        panel.querySelectorAll('.plist li').forEach(function(li,i){ li.style.transitionDelay = (0.10 + i*0.05) + 's'; });
+        setTimeout(function(){ if(window.innerWidth < 900){ panel.scrollIntoView({behavior:'smooth', block:'start'}); } }, 120);
+      } else {
+        panel.querySelectorAll('.plist li').forEach(function(li){ li.style.transitionDelay = '0s'; });
+      }
+    }
+    btn.addEventListener('click', function(){ set(!open); });
+  })();
+</script>
+</body>
+</html>
