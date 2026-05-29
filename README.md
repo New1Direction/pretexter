@@ -12,8 +12,8 @@ Pretexter gives your agents the knowledge and tooling to produce **stunning, smo
 pretexter/
 ├── knowledge/        ← single source of truth: api.md, pitfalls.json/.md, typography.md, 15 recipes
 ├── reference/        ← curated, unmodified vendor of pretext src + demos + docs (offline ground truth)
-├── lib/              ← pure, tested layout kit: placeRuns · layoutBox · runsToSVG/Canvas/DOM
-├── skills/           ← pretext (hub) + 7 spokes: measure · manual-layout · rich-inline · typography · i18n · render · shaping
+├── lib/              ← pure, tested kit: placeRuns · layoutBox · render · cssSync · fontFallback · balance · cssBridge
+├── skills/           ← pretext (hub) + 8 spokes: measure · manual-layout · rich-inline · typography · i18n · render · shaping · css
 ├── commands/         ← /pretext-new · /pretext-review · /pretext-demo · /pretext-explain
 ├── agents/           ← pretext-reviewer subagent
 ├── workflows/        ← pretext-build · pretext-audit (multi-agent orchestration)
@@ -55,6 +55,7 @@ Installing the plugin auto-discovers the skills, commands, and agent, **and auto
 | **pretext-i18n** | RTL/bidi, CJK `keep-all`, SE-Asian scripts, soft hyphens, locale |
 | **pretext-render** | the easy high-level layout box (text + box + alignment → positioned runs) and rendering to DOM / SVG / Canvas / WebGL, plus vertical/CJK writing-mode |
 | **pretext-shaping** | per-glyph / per-cluster metrics (Canvas TextMetrics, DOM Range) and true glyph shaping (HarfBuzz / fontkit) |
+| **pretext-css** | CSS synergy: sync to `getComputedStyle`, kill layout shift (CLS) with `@font-face` fallback metrics, uncapped `text-wrap: balance`/`pretty`, fit-to-box `clamp()`, intrinsic sizing, line-clamp, CSS custom properties |
 
 ## The commands
 
@@ -92,6 +93,7 @@ A bundled stdio MCP server that serves the canonical knowledge to any connected 
 | `pretext_layout_run` | **Phase 2 (gated)**: real `{height, lineCount, lines, maxLineWidth}` via headless Chromium — ground-truth numbers |
 | `pretext_glyph_metrics` | **Phase 2 (gated)**: Canvas TextMetrics + per-grapheme advances + DOM Range boxes + optional HarfBuzz glyph shaping |
 | `pretext_render_preview` | **Phase 2 (gated)**: lays out + renders text in real Chromium and returns a **PNG** you can see |
+| `pretext_font_fallback` | **Phase 2 (gated)**: measures a web font + fallback in real Chromium → emits zero-CLS `@font-face` `size-adjust`/`ascent-override` CSS |
 
 Resources: `pretext://api`, `pretext://pitfalls`, `pretext://typography`, `pretext://recipes/<name>`.
 

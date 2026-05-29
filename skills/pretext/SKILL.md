@@ -1,6 +1,6 @@
 ---
 name: pretext
-description: Use when measuring or laying out text without DOM reflow with @chenglou/pretext (or "pretext") — computing wrapped text height, line counts, line breaking, shrink-wrap / intrinsic widths, balanced or justified text, masonry columns, overflow checks, list virtualization, a high-level layout box with horizontal/vertical alignment, rendering text to DOM/SVG/Canvas/WebGL, vertical or CJK writing-mode, per-glyph/per-cluster metrics & glyph shaping, float-aware flow, inline chips/mentions/code-spans, or RTL/bidi/CJK/multilingual layout. Routes to the right spoke skill, API, and recipe.
+description: Use when measuring or laying out text without DOM reflow with @chenglou/pretext (or "pretext") — computing wrapped text height, line counts, line breaking, shrink-wrap / intrinsic widths, balanced or justified text, masonry columns, overflow checks, list virtualization, a high-level layout box with horizontal/vertical alignment, rendering text to DOM/SVG/Canvas/WebGL, vertical or CJK writing-mode, per-glyph/per-cluster metrics & glyph shaping, syncing measurements to CSS (getComputedStyle, layout-shift/CLS prevention, @font-face fallback metrics, text-wrap balance/pretty, fit-to-box, intrinsic min/max/fit-content sizing, line-clamp, CSS custom properties), float-aware flow, inline chips/mentions/code-spans, or RTL/bidi/CJK/multilingual layout. Routes to the right spoke skill, API, and recipe.
 ---
 
 # pretext — hub
@@ -47,6 +47,7 @@ const { height, lineCount } = layout(prepared, 320, 24) // hot path; relayout on
 | Draw runs to DOM / SVG / Canvas / WebGL | `renderRunsToDOM/SVG/Canvas`, SDF atlas | [render-dom](../../knowledge/recipes/render-dom.md), [render-svg](../../knowledge/recipes/render-svg.md), [render-canvas](../../knowledge/recipes/render-canvas.md), [webgl-sdf-text](../../knowledge/recipes/webgl-sdf-text.md) | **pretext-render** |
 | Vertical / CJK writing-mode | `placeRuns` `writingMode: 'vertical-rl'` | [vertical-cjk](../../knowledge/recipes/vertical-cjk.md) | **pretext-render** |
 | Per-glyph / per-cluster metrics, true shaping | Canvas TextMetrics, DOM Range, HarfBuzz/fontkit | [per-glyph-metrics](../../knowledge/recipes/per-glyph-metrics.md), [harfbuzz-shaping](../../knowledge/recipes/harfbuzz-shaping.md) | **pretext-shaping** |
+| Sync to CSS · kill CLS · balance/pretty · fit-to-box · intrinsic sizes | `fontFromElement`, `computeFontOverrides`, `balanceWidth`, `fitFontSize`, `intrinsicSizes` | [css-sync](../../knowledge/recipes/css-sync.md), [zero-cls-fonts](../../knowledge/recipes/zero-cls-fonts.md), [balance-pretty](../../knowledge/recipes/balance-pretty.md), [intrinsic-sizes](../../knowledge/recipes/intrinsic-sizes.md) | **pretext-css** |
 
 ## Top 5 pitfalls
 
@@ -67,10 +68,11 @@ Full list with bad/good code in [`../../knowledge/pitfalls.md`](../../knowledge/
 - RTL / bidi / CJK / `keep-all` / soft-hyphen / locale → **pretext-i18n**
 - easy high-level layout box, alignment (H/V), rendering to DOM/SVG/Canvas/WebGL, vertical/CJK writing-mode → **pretext-render**
 - per-glyph / per-cluster metrics, TextMetrics, true glyph shaping (HarfBuzz/fontkit) → **pretext-shaping**
+- CSS synergy: sync to `getComputedStyle`, prevent layout shift (CLS), `@font-face` fallback metrics, `text-wrap: balance`/`pretty`, fit-to-box, intrinsic min/max/fit-content, line-clamp, CSS custom properties → **pretext-css**
 
-Commands: `/pretext-new` (scaffold), `/pretext-review` (audit usage), `/pretext-demo` (run a reference demo), `/pretext-explain` (explain a concept). The `pretext-reviewer` subagent audits code for these pitfalls. The bundled MCP server also offers `pretext_layout_run`, `pretext_glyph_metrics`, and `pretext_render_preview` (gated Phase-2 tools that run real headless Chromium for ground-truth numbers / a PNG preview).
+Commands: `/pretext-new` (scaffold), `/pretext-review` (audit usage), `/pretext-demo` (run a reference demo), `/pretext-explain` (explain a concept). The `pretext-reviewer` subagent audits code for these pitfalls. The bundled MCP server also offers `pretext_layout_run`, `pretext_glyph_metrics`, `pretext_render_preview`, and `pretext_font_fallback` (gated Phase-2 tools that run real headless Chromium for ground-truth numbers / a PNG preview / zero-CLS `@font-face` CSS).
 
-## Recipe catalog (23)
+## Recipe catalog (29)
 
 - [measure-height-react](../../knowledge/recipes/measure-height-react.md) — React hook for wrapped height with prepare-once/relayout.
 - [virtualize-list](../../knowledge/recipes/virtualize-list.md) — per-item heights for a virtualized list without rendering.
@@ -95,3 +97,9 @@ Commands: `/pretext-new` (scaffold), `/pretext-review` (audit usage), `/pretext-
 - [vertical-cjk](../../knowledge/recipes/vertical-cjk.md) — vertical / CJK writing-mode layout on top of pretext.
 - [per-glyph-metrics](../../knowledge/recipes/per-glyph-metrics.md) — Canvas TextMetrics + per-grapheme advances + DOM Range boxes.
 - [harfbuzz-shaping](../../knowledge/recipes/harfbuzz-shaping.md) — true per-glyph shaping with HarfBuzz/fontkit.
+- [css-sync](../../knowledge/recipes/css-sync.md) — derive exact pretext inputs from `getComputedStyle` so CSS can't desync.
+- [zero-cls-fonts](../../knowledge/recipes/zero-cls-fonts.md) — emit `@font-face` metric overrides to eliminate font-swap CLS.
+- [balance-pretty](../../knowledge/recipes/balance-pretty.md) — uncapped `text-wrap: balance`/`pretty` on any renderer.
+- [fit-to-box](../../knowledge/recipes/fit-to-box.md) — largest font-size that fits a box → exact px or a CSS `clamp()`.
+- [line-clamp](../../knowledge/recipes/line-clamp.md) — predict where `-webkit-line-clamp` cuts + the "…N more" affordance.
+- [intrinsic-sizes](../../knowledge/recipes/intrinsic-sizes.md) — min/max/fit-content + reserved height + CSS custom properties (no reflow).
