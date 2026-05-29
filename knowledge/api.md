@@ -32,7 +32,7 @@ type PrepareOptions = {
 type WordBreakMode = 'normal' | 'keep-all' // re-exported alias used by PrepareOptions.wordBreak
 ```
 
-(`whiteSpace` accepts `'normal' | 'pre-wrap'`; that union is used inline in `PrepareOptions` and is not re-exported as a standalone public type.)
+(`whiteSpace` accepts `'normal' | 'pre-wrap'`. Internally it is typed via a named `WhiteSpaceMode` alias, but — unlike `WordBreakMode` — that alias is **not** re-exported from `@chenglou/pretext`, so it is not importable as a public type.)
 
 ---
 
@@ -111,7 +111,7 @@ type PreparedTextWithSegments = /* opaque PreparedText internals */ & {
 }
 ```
 
-`segments` is the only readable public field; the rest of the structure is internal. (Internally it also carries `segLevels`, simplified bidi metadata for custom bidi-aware rendering — the line-breaking APIs do not read it, and segment widths are canvas line-break widths, not exact glyph-position data for reconstructing Arabic / mixed-direction x-coordinates.)
+`segments` is the public structural field. The handle also carries `segLevels` — simplified per-segment bidi metadata the README documents for custom bidi-aware rendering (line-breaking APIs never read it); depending on the published typings you may need a small cast to read it. The remaining parallel arrays (segment `widths`, `kinds`, …) are **internal representation** — do not depend on them; use the public `measure*` APIs instead (e.g. `measureNaturalWidth` for a single run's intrinsic advance). Note too that segment widths are canvas line-break widths, not exact glyph-position data for reconstructing Arabic / mixed-direction x-coordinates.
 
 ### `layoutWithLines`
 

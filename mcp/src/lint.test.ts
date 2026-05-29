@@ -85,6 +85,24 @@ describe('pretext lint', () => {
     expect(f?.severity).toBe('error')
   })
 
+  test('detects rerun-prepare across ResizeObserver / useEffect / RAF / arrow handlers', () => {
+    const ro = `import { prepare } from '@chenglou/pretext'
+      const obs = new ResizeObserver(() => { const p = prepare(t, '16px Inter') })`
+    expect(ids(ro)).toContain('rerun-prepare-on-resize')
+
+    const effect = `import { prepare } from '@chenglou/pretext'
+      useEffect(() => { const p = prepare(t, '16px Inter') }, [containerWidth])`
+    expect(ids(effect)).toContain('rerun-prepare-on-resize')
+
+    const raf = `import { prepare } from '@chenglou/pretext'
+      requestAnimationFrame(() => { const p = prepare(t, '16px Inter') })`
+    expect(ids(raf)).toContain('rerun-prepare-on-resize')
+
+    const arrow = `import { prepare } from '@chenglou/pretext'
+      const onResize = () => { const p = prepare(t, '16px Inter') }`
+    expect(ids(arrow)).toContain('rerun-prepare-on-resize')
+  })
+
   test('stays silent on correct code', () => {
     expect(run(CLEAN)).toEqual([])
   })

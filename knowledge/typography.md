@@ -52,7 +52,7 @@ still produces that same line count. That narrowest width is where the rag is
 tightest and most even — no wasted trailing whitespace on any line.
 
 ```ts
-import { layout, walkLineRanges, prepareWithSegments, type PreparedTextWithSegments } from '@chenglou/pretext'
+import { layout, layoutWithLines, walkLineRanges, prepareWithSegments, type PreparedTextWithSegments } from '@chenglou/pretext'
 
 const LINE_HEIGHT = 20
 
@@ -138,9 +138,10 @@ const preparedCredit = prepareWithSegments('Leopold Aschenbrenner', '12px "Helve
 const creditWidth = Math.ceil(measureNaturalWidth(preparedCredit)) // the slot this name needs
 ```
 
-`dynamic-layout.ts` does exactly this for its byline: measures the credit's
-single-line width once, then searches for a slot wide enough to hold it beside
-the obstacle geometry.
+`dynamic-layout.ts` uses the same idea for its byline: it walks a single line at a
+very large width to get the credit's intrinsic width, then searches for a slot wide
+enough to hold it beside the obstacle geometry. `measureNaturalWidth()` is the
+dedicated public helper for that same measurement.
 
 A subtlety worth internalizing: `measureLineStats(..., maxWidth)` and
 `measureNaturalWidth(...)` are not the same number. The first respects your cap
@@ -152,9 +153,12 @@ first. For "will this ever wrap at all?" you want the second.
 
 ## Justification quality, and when not to justify
 
-**Mechanism:** pretext gives you per-line geometry — segment widths,
-`spaceCount`, natural width, and whether a line is a paragraph end — via
-`prepareWithSegments()` + `layoutNextLine()`. Your renderer decides spacing.
+**Mechanism:** `prepareWithSegments()` + `layoutNextLine()` give you each line's
+`text`, natural `width`, and start/end cursors. From those you count the inter-word
+spaces (in `line.text`) and treat `colWidth - line.width` as the slack to distribute.
+Pretext does **not** return a `spaceCount` or per-word widths — your renderer derives
+them (count spaces in `line.text`; measure a word's advance with the public
+`measureNaturalWidth(prepareWithSegments(word, font))` if you need it).
 **Grounded in:** `demos/justification-comparison.model.ts` (canvas).
 
 Pretext does **not** justify text. It is a measurement engine: line breaking
@@ -162,10 +166,13 @@ matches CSS `white-space: normal` greedy wrapping. Full justification (stretchin
 inter-word spaces so both edges align) is a *rendering* decision you make on top
 of pretext's measurements, and the justification demo is the model for it.
 
-The demo lays out each paragraph with `layoutNextLine()` and, for every line,
-records the word width and the space count. To justify a line you distribute the
-slack — `(maxWidth - wordWidth) / spaceCount` — across the spaces. The art is in
-deciding *whether* a given line should be stretched at all:
+The demo lays out each paragraph with `layoutNextLine()`. For every line you get its
+`text` and its natural `width`; count the inter-word spaces in `line.text` and
+distribute the slack — `(colWidth - line.width) / spaceCount` — across them. (The
+in-repo demo reads segment widths off its prepared handle directly; a public consumer
+counts spaces from `line.text` and, when it needs a word's advance, measures it with
+`measureNaturalWidth`.) The art is in deciding *whether* a given line should be
+stretched at all:
 
 ```ts
 import { layoutNextLine, prepareWithSegments, type LayoutCursor } from '@chenglou/pretext'
@@ -176,9 +183,11 @@ const colWidth = 360
 
 while (true) {
   const line = layoutNextLine(prepared, cursor, colWidth)
-  if (line === null) break
-  // line.end.segmentIndex reaching the end means this is the paragraph's last line.
-  // line.width is the natural (un-stretched) width; colWidth - line.width is the slack.
+  if (line === null) break // text exhausted; the line before this was the last line
+  const spaceCount = (line.text.match(/ /g) ?? []).length   // count inter-word spaces yourself
+  const slack = colWidth - line.width                        // line.width is the natural (un-stretched) width
+  const extraPerSpace = spaceCount > 0 ? slack / spaceCount : 0
+  // Justify only when the rules below allow it; otherwise paint line.text ragged.
   cursor = line.end
 }
 ```
@@ -193,17 +202,18 @@ When **not** to justify — the rules the demo's badness model encodes:
 - **Reject "rivers."** When the per-space stretch exceeds ~1.5× the normal space
   width, vertically aligned gaps form rivers down the column. The demo penalizes
   these heavily and, past a threshold, refuses the break. The practical rule:
-  if `(maxWidth - wordWidth) / spaceCount` is much larger than a normal space,
+  if `(colWidth - line.width) / spaceCount` is much larger than a normal space,
   prefer a different break or leave the line ragged.
 - **Reject over-tight lines.** Squeezing spaces below ~65% of normal looks
   cramped; the demo penalizes that too.
 
 The deeper lesson: greedy wrapping plus naive justification is what produces bad
-justified text on the web. The demo shows the upgrade path — feed pretext's
-measured segment widths into an optimal (Knuth-Plass-style) line breaker that
-minimizes total badness across the whole paragraph, optionally with soft-hyphen
-break candidates. Pretext supplies the exact widths; the badness function and the
-DP are yours. For app text and short UI strings, ragged-right is almost always
+justified text on the web. The demo shows the upgrade path — feed per-line and
+per-word measurements (the line widths pretext gives you, plus word advances you
+measure with `measureNaturalWidth` or the canvas) into an optimal (Knuth–Plass-style)
+line breaker that minimizes total badness across the whole paragraph, optionally with
+soft-hyphen break candidates. Pretext supplies exact line widths; the per-word widths,
+the badness function, and the DP are yours. For app text and short UI strings, ragged-right is almost always
 the right default; justify only narrow editorial columns where you can afford the
 quality machinery.
 
@@ -267,8 +277,8 @@ pulls a companion word down with it — without adding a line.
 ```ts
 import { walkLineRanges, type LayoutLineRange, type PreparedTextWithSegments } from '@chenglou/pretext'
 
-// Returns the start cursor of the final line so you can judge how much sits on it.
-function lastLineStart(prepared: PreparedTextWithSegments, maxWidth: number): LayoutLineRange | null {
+// Returns the final LayoutLineRange so you can inspect its start/end span.
+function lastLine(prepared: PreparedTextWithSegments, maxWidth: number): LayoutLineRange | null {
   let last: LayoutLineRange | null = null
   walkLineRanges(prepared, maxWidth, line => { last = line })
   return last
@@ -478,8 +488,9 @@ sizes, never on rejected probes.
 ## Variable-font typographic art
 
 **Mechanism:** vary the canvas `font` string per glyph (weight, style, size) and
-measure each variant with `prepareWithSegments(...).widths[0]`; pretext sees the
-axis only through the font string.
+measure each variant's advance with the public
+`measureNaturalWidth(prepareWithSegments(ch, font))`; pretext sees the axis only
+through the font string.
 **Grounded in:** `demos/variable-typographic-ascii.ts`.
 
 The ASCII-art demo builds a brightness-sorted palette of glyphs across weights
@@ -488,11 +499,11 @@ width so it can pack proportional rows to a target width. Each variant is a
 distinct `font` string, and pretext measures it accordingly:
 
 ```ts
-import { prepareWithSegments } from '@chenglou/pretext'
+import { measureNaturalWidth, prepareWithSegments } from '@chenglou/pretext'
 
 function measureWidth(ch: string, font: string): number {
-  const prepared = prepareWithSegments(ch, font)
-  return prepared.widths.length > 0 ? prepared.widths[0]! : 0
+  // measureNaturalWidth returns the widest forced line; for a single glyph that is its advance.
+  return measureNaturalWidth(prepareWithSegments(ch, font))
 }
 
 const FAMILY = 'Georgia, serif'
@@ -512,17 +523,17 @@ shorthand (`font-variation-settings`, `font-feature-settings`,
 `font-optical-sizing`) are not modeled, so a width you measured at one axis value
 will not match a glyph painted at a different value. Keep weight (and any other
 axis you can fold into the font string) identical between the `font` you measure
-with and the CSS that paints. Note that `prepared.widths[0]` here is reading
-measured segment data off a `PreparedTextWithSegments`; that is the only handle
-that exposes segment widths, which is also why this demo uses
-`prepareWithSegments()` rather than the opaque `prepare()`.
+with and the CSS that paints. `measureNaturalWidth()` gives a single glyph's
+intrinsic advance through the public API, so you never reach into the prepared
+handle's internal arrays; it takes the richer handle, which is why you pass it a
+`prepareWithSegments()` result rather than the opaque `prepare()`.
 
 ---
 
 ## The shape of every technique
 
 1. **Prepare once** (`prepare` for heights/counts, `prepareWithSegments` for
-   lines/cursors/segment widths). Re-prepare only when the text or the
+   lines/cursors and the `measure*` widths). Re-prepare only when the text or the
    measurement config (font, whiteSpace, wordBreak, letterSpacing) actually
    changes — including a font-size sweep, where the font string itself changes.
 2. **Probe cheaply** with `layout`, `walkLineRanges`, `measureLineStats`,

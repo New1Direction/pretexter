@@ -192,8 +192,10 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       }
       case 'pretext_layout_run': {
         const input = args as unknown as LayoutRunInput
+        // layoutRun() throws only on a real failure (enabled but executor missing); that is
+        // caught below and flagged isError. The disabled-guidance response is a normal result.
         const result = await layoutRun(input)
-        return text(JSON.stringify(result, null, 2), !('enabled' in result && result.enabled))
+        return text(JSON.stringify(result, null, 2))
       }
       default:
         return text(`Unknown tool: ${name}`, true)

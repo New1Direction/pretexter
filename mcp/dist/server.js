@@ -14217,12 +14217,6 @@ function matchPair(code, openIndex, open, close) {
   }
   return -1;
 }
-function nextParen(code, from) {
-  let i = from;
-  while (i < code.length && /\s/.test(code[i]))
-    i++;
-  return code[i] === "(" ? i : -1;
-}
 function lineColAt(code, index) {
   let line = 1;
   let last = -1;
@@ -14342,7 +14336,7 @@ function lint(code, pitfalls) {
     let m;
     re.lastIndex = 0;
     while (m = re.exec(code)) {
-      const open = nextParen(code, re.lastIndex) >= 0 ? nextParen(code, re.lastIndex) : code.indexOf("(", m.index);
+      const open = code.indexOf("(", m.index);
       if (open < 0)
         continue;
       const close = matchPair(code, open, "(", ")");
@@ -14358,10 +14352,10 @@ function lint(code, pitfalls) {
       re.lastIndex = close;
     }
   }
-  const declRe = /\b(?:function\s+|const\s+|let\s+|var\s+)?([A-Za-z_$][\w$]*)\s*(?:=\s*(?:async\s*)?(?:function)?\s*\([^)]*\)\s*(?:=>)?|\([^)]*\)\s*)\{/g;
+  const declRe = /\b(?:function\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)|(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function\s*\*?\s*)?\([^)]*\)\s*(?:=>)?)\s*\{/g;
   let dm;
   while (dm = declRe.exec(code)) {
-    const fnName = dm[1] ?? "";
+    const fnName = dm[1] ?? dm[2] ?? "";
     if (!/resize|scroll|redraw|repaint|reflow|^draw$|^render$|onMeasure/i.test(fnName))
       continue;
     const braceIdx = code.indexOf("{", dm.index);
@@ -14414,9 +14408,14 @@ function lint(code, pitfalls) {
     if (lh && /^\d+(\.\d+)?$/.test(lh) && parseFloat(lh) < 4)
       add("lineheight-not-synced", l.index);
   }
-  const vfMatch = /font-variation-settings|font-feature-settings|font-optical-sizing/.exec(code);
-  if (vfMatch && importsPretext)
-    add("variable-font-axis-not-in-font-string", vfMatch.index);
+  if (importsPretext) {
+    const vfMatch = /font-variation-settings|font-feature-settings|font-optical-sizing/.exec(code);
+    if (vfMatch) {
+      const fontsEncodeWeight = prepareCalls.some((p) => /\b[1-9]00\b|\bbold\b/i.test(p.args)) || /['"][^'"]*\b[1-9]00\b[^'"]*['"]/.test(code);
+      if (!fontsEncodeWeight)
+        add("variable-font-axis-not-in-font-string", vfMatch.index);
+    }
+  }
   if (importsPretext && prepareCalls.length) {
     const hasGuard = /Intl\.Segmenter|['"]Segmenter['"]\s+in\s+Intl/.test(code);
     const ssrSignal = /renderToString|renderToStaticMarkup|getServerSideProps|['"]use server['"]|from\s*['"]node:|process\.(env|cwd)/.test(code);
@@ -14604,7 +14603,7 @@ ${body}${manual}${json}`, false);
       case "pretext_layout_run": {
         const input = args;
         const result = await layoutRun(input);
-        return text(JSON.stringify(result, null, 2), !(("enabled" in result) && result.enabled));
+        return text(JSON.stringify(result, null, 2));
       }
       default:
         return text(`Unknown tool: ${name}`, true);

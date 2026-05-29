@@ -114,13 +114,6 @@ function matchPair(code: string, openIndex: number, open: string, close: string)
   return -1
 }
 
-/** Find the first `(` at/after `from` (skipping ws), returning its index or -1. */
-function nextParen(code: string, from: number): number {
-  let i = from
-  while (i < code.length && /\s/.test(code[i]!)) i++
-  return code[i] === '(' ? i : -1
-}
-
 function lineColAt(code: string, index: number): { line: number; column: number } {
   let line = 1
   let last = -1
@@ -251,7 +244,9 @@ export function lint(code: string, pitfalls: PitfallMeta[]): Finding[] {
     let m: RegExpExecArray | null
     re.lastIndex = 0
     while ((m = re.exec(code))) {
-      const open = nextParen(code, re.lastIndex) >= 0 ? nextParen(code, re.lastIndex) : code.indexOf('(', m.index)
+      // Each trigger regex matched through its own `(`, so the first `(` at/after the
+      // match start is the trigger call's opening paren — its callback + deps live inside.
+      const open = code.indexOf('(', m.index)
       if (open < 0) continue
       const close = matchPair(code, open, '(', ')')
       if (close < 0) continue
@@ -264,10 +259,13 @@ export function lint(code: string, pitfalls: PitfallMeta[]): Finding[] {
     }
   }
   // (b) declaration-style handlers: function/const named like a resize/draw handler.
-  const declRe = /\b(?:function\s+|const\s+|let\s+|var\s+)?([A-Za-z_$][\w$]*)\s*(?:=\s*(?:async\s*)?(?:function)?\s*\([^)]*\)\s*(?:=>)?|\([^)]*\)\s*)\{/g
+  // Matches `function NAME(...) {` and `const|let|var NAME = (async)? (function)? (...) (=>)? {`,
+  // tolerating whitespace before the brace (e.g. `const onResize = () => {`).
+  const declRe =
+    /\b(?:function\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)|(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function\s*\*?\s*)?\([^)]*\)\s*(?:=>)?)\s*\{/g
   let dm: RegExpExecArray | null
   while ((dm = declRe.exec(code))) {
-    const fnName = dm[1] ?? ''
+    const fnName = dm[1] ?? dm[2] ?? ''
     if (!/resize|scroll|redraw|repaint|reflow|^draw$|^render$|onMeasure/i.test(fnName)) continue
     const braceIdx = code.indexOf('{', dm.index)
     if (braceIdx < 0) continue
@@ -322,9 +320,16 @@ export function lint(code: string, pitfalls: PitfallMeta[]): Finding[] {
     if (lh && /^\d+(\.\d+)?$/.test(lh) && parseFloat(lh) < 4) add('lineheight-not-synced', l.index)
   }
 
-  // R8 — variable-font CSS controls present (advisory).
-  const vfMatch = /font-variation-settings|font-feature-settings|font-optical-sizing/.exec(code)
-  if (vfMatch && importsPretext) add('variable-font-axis-not-in-font-string', vfMatch.index)
+  // R8 — variable-font CSS controls present (advisory). Suppress when a prepare() font
+  // already encodes a weight axis (the common, correct case), to avoid false positives.
+  if (importsPretext) {
+    const vfMatch = /font-variation-settings|font-feature-settings|font-optical-sizing/.exec(code)
+    if (vfMatch) {
+      const fontsEncodeWeight =
+        prepareCalls.some((p) => /\b[1-9]00\b|\bbold\b/i.test(p.args)) || /['"][^'"]*\b[1-9]00\b[^'"]*['"]/.test(code)
+      if (!fontsEncodeWeight) add('variable-font-axis-not-in-font-string', vfMatch.index)
+    }
+  }
 
   // R9 — pretext used in an SSR/Node-ish module with no Intl.Segmenter guard (advisory).
   if (importsPretext && prepareCalls.length) {

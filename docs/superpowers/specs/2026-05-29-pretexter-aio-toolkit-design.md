@@ -87,7 +87,8 @@ pretexter/
   `pretext_lint` and the hub skill. Seed entries: rerun-prepare-on-resize, system-ui-unsafe,
   font-not-synced-to-css, lineheight-not-synced, letterspacing-not-synced, missing-intl-segmenter,
   empty-string-height-clamp, prepare-vs-preparewithsegments-misuse, materialize-in-hot-loop,
-  variable-font-axis-not-in-font-string.
+  variable-font-axis-not-in-font-string. (Implementation added an 11th during the build,
+  `prepare-does-horizontal-only`, for 11 total.)
 - `typography.md` — the aesthetic layer: ragged-right balance, shrink-to-fit via `walkLineRanges`
   binary search, justification trade-offs, vertical rhythm/`lineHeight`, widow/orphan control,
   optical container sizing, masonry packing, editorial multi-column composition.

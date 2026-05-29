@@ -27,8 +27,10 @@ import {
 // prepareWithSegments() additionally exposes `segments` and `segLevels`.
 const prepared = prepareWithSegments('بدأت الرحلة 🚀 AGI is here', '17px "Noto Naskh Arabic"')
 
-const segLevels = prepared.segLevels // Int8Array | null, one level per prepared segment, or null if no RTL chars
-const segments = prepared.segments   // string[], index-aligned with segLevels
+// `segLevels` is documented (README) for custom bidi-aware rendering, but the published
+// type surfaces only `segments`, so read it through a small cast — as upstream's own tests do.
+const segLevels = (prepared as unknown as { segLevels: Int8Array | null }).segLevels // one level per segment, or null if no RTL chars
+const segments = prepared.segments   // string[] (public), index-aligned with segLevels
 
 walkLineRanges(prepared, 320, (range: LayoutLineRange) => {
   const line = materializeLineRange(prepared, range)
