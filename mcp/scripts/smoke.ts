@@ -48,14 +48,27 @@ assert(badRecipe.isError === true, 'unknown recipe is an error')
 const apiRes: any = await client.callTool({ name: 'pretext_api_reference', arguments: { query: 'layoutWithLines' } })
 assert((apiRes.content[0].text as string).includes('layoutWithLines'), 'api_reference query filters to layoutWithLines')
 
+const enabled = process.env.PRETEXT_ENABLE_LAYOUT === '1'
 const catalog: any = await client.callTool({ name: 'pretext_catalog', arguments: {} })
 const cat = JSON.parse(catalog.content[0].text as string)
 assert(cat.recipes.length === 15, `catalog lists 15 recipes (got ${cat.recipes.length})`)
 assert(cat.pitfalls.length === 11, `catalog lists 11 pitfalls (got ${cat.pitfalls.length})`)
-assert(cat.layoutExecution.startsWith('disabled'), 'layout execution disabled by default')
+assert(cat.layoutExecution.startsWith(enabled ? 'enabled' : 'disabled'), `layout execution ${enabled ? 'enabled' : 'disabled'}`)
 
-const layoutRes: any = await client.callTool({ name: 'pretext_layout_run', arguments: { text: 'hi', font: '16px Inter', maxWidth: 100, lineHeight: 20 } })
-assert((layoutRes.content[0].text as string).includes('PRETEXT_ENABLE_LAYOUT'), 'layout_run returns Phase-2 guidance when disabled')
+if (enabled) {
+  const layoutRes: any = await client.callTool({
+    name: 'pretext_layout_run',
+    arguments: { text: 'The quick brown fox jumps over the lazy dog, repeatedly, across a long ribbon of text.', font: '16px sans-serif', maxWidth: 200, lineHeight: 20 },
+  })
+  const res = JSON.parse(layoutRes.content[0].text as string)
+  assert(res.enabled === true, 'Phase-2: layout_run executes real layout when enabled')
+  assert(res.height === res.lineCount * 20, `Phase-2: height = lineCount * lineHeight (got ${res.height} vs ${res.lineCount}*20)`)
+  assert(res.lineCount >= 2, `Phase-2: long text wraps at 200px (lineCount=${res.lineCount})`)
+  assert(typeof res.engine === 'string' && /chromium/i.test(res.engine), `Phase-2: reports chromium engine (${res.engine})`)
+} else {
+  const layoutRes: any = await client.callTool({ name: 'pretext_layout_run', arguments: { text: 'hi', font: '16px Inter', maxWidth: 100, lineHeight: 20 } })
+  assert((layoutRes.content[0].text as string).includes('PRETEXT_ENABLE_LAYOUT'), 'layout_run returns Phase-2 guidance when disabled')
+}
 
 const resources = await client.listResources()
 const uris = resources.resources.map((r) => r.uri)

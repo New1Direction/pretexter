@@ -28,7 +28,7 @@ import {
   recipe,
 } from './knowledge.ts'
 import { lint, MANUAL_REVIEW_IDS } from './lint.ts'
-import { layoutRun, layoutRunEnabled, type LayoutRunInput } from './layout-run.ts'
+import { layoutRun, layoutRunEnabled, closeLayoutRunner, type LayoutRunInput } from './layout-run.ts'
 
 const recipes = listRecipes()
 const pitfalls = loadPitfalls()
@@ -105,6 +105,10 @@ const TOOLS = [
             wordBreak: { type: 'string', enum: ['normal', 'keep-all'] },
             letterSpacing: { type: 'number' },
           },
+        },
+        fontFaceCss: {
+          type: 'string',
+          description: 'optional CSS (e.g. @font-face rules) injected before measuring so a web font loads',
         },
       },
       required: ['text', 'font', 'maxWidth', 'lineHeight'],
@@ -232,3 +236,10 @@ const transport = new StdioServerTransport()
 await server.connect(transport)
 // Stay alive on stdio; the SDK handles the protocol loop.
 process.stderr.write('[pretext-mcp] ready\n')
+
+// Tidy the Phase-2 headless browser (if any) on shutdown.
+for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(sig, () => {
+    void closeLayoutRunner().finally(() => process.exit(0))
+  })
+}

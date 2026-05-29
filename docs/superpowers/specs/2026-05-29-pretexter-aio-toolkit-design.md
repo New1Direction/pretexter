@@ -119,11 +119,13 @@ load the right skills/recipes and produce or audit code.
   empty-string height, prepare/prepareWithSegments misuse, materialize-in-hot-loop).
 - Resources: `api.md`, each recipe, `pitfalls.md`, `typography.md`.
 
-**Phase 2 (designed, behind `--enable-layout`/optional dep):**
-- `pretext_layout_run(text, font, maxWidth, lineHeight, options)` → real `{height, lineCount,
-  lines, maxLineWidth}` by executing the actual pretext build in **headless Chromium**
-  (Playwright). This mirrors upstream's accuracy methodology (real browser font engine = truth),
-  so the numbers agents get are real, not modeled.
+**Phase 2 (IMPLEMENTED, gated by `PRETEXT_ENABLE_LAYOUT`):**
+- `pretext_layout_run(text, font, maxWidth, lineHeight, options?, fontFaceCss?)` → real `{height,
+  lineCount, lines, maxLineWidth, fontAvailable, engine}` by executing the actual pretext build in
+  **headless Chromium** (Playwright; lazy, reused page). This mirrors upstream's accuracy methodology
+  (real browser font engine = truth), so the numbers agents get are real, not modeled. `playwright`
+  is an optional, dynamically-imported external dep; the engine ships pre-bundled for the page as
+  `mcp/dist/pretext-browser.js`. Degrades gracefully when disabled or when the browser is absent.
 
 Single source of truth: the server reads `knowledge/` at runtime; it never hardcodes a second copy.
 

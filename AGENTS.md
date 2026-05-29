@@ -50,5 +50,5 @@ reference). It does **not** fork or modify the library.
 | `skills/` | hub `pretext` + spokes (`-measure`, `-manual-layout`, `-rich-inline`, `-typography`, `-i18n`) |
 | `commands/` | `/pretext-new`, `/pretext-review`, `/pretext-demo`, `/pretext-explain` |
 | `workflows/` | `pretext-build`, `pretext-audit` |
-| `mcp/` | bundled MCP server (knowledge + recipes + lint now; headless-Chromium layout next) |
+| `mcp/` | bundled MCP server (knowledge + recipes + lint, plus gated headless-Chromium layout execution) |
 | `docs/superpowers/` | the design spec and implementation plan |

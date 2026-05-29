@@ -57,34 +57,47 @@ to `${CLAUDE_PLUGIN_ROOT}/knowledge`), falling back to `../knowledge` relative t
       "env": { "PRETEXT_KNOWLEDGE_DIR": "<plugin>/knowledge" } } } }
   ```
 
-## Phase 2 — real layout execution (designed, gated)
+## Phase 2 — real layout execution (implemented, gated)
 
-`pretext_layout_run` returns **ground-truth** `{ height, lineCount, lines, maxLineWidth }` by
-running the actual pretext build inside **headless Chromium (Playwright)**. This mirrors
-upstream's own accuracy methodology — the real browser font engine is the source of truth —
-so the numbers are real, not modeled. Static knowledge can describe the API; only a real
-font engine returns real measurements.
+`pretext_layout_run` returns **ground-truth** `{ enabled, engine, height, lineCount, maxLineWidth,
+lines, fontAvailable }` by running the actual `@chenglou/pretext` build inside **headless Chromium
+(Playwright)** — it injects the real engine and calls `prepareWithSegments` + `layoutWithLines` +
+`measureLineStats` via `page.evaluate`. This mirrors upstream's own accuracy methodology (the real
+browser font engine is the source of truth), so the numbers are real, not modeled. The browser and
+page are created lazily and **reused across calls**.
 
-It is **off by default**. When disabled, the tool returns guidance to use `pretext_recipe` +
-`pretext_lint` instead. To enable:
+Input: `{ text, font, maxWidth, lineHeight, options?, fontFaceCss? }`. Pass `fontFaceCss` (e.g. an
+`@font-face` rule) to load a web font before measuring; the result's `fontAvailable` reports whether
+the browser actually resolved the requested `font` (vs a fallback).
+
+It is **off by default** and **degrades gracefully**: when disabled — or when `playwright`/Chromium
+are not installed — the tool returns a clear message instead of failing, so Phase 1 keeps working
+with zero browser dependency. To enable:
 
 1. Set `PRETEXT_ENABLE_LAYOUT=1`.
-2. Install `playwright` (`bun add playwright && bunx playwright install chromium`).
-3. Provide a built `@chenglou/pretext` (the `dist/` ESM) for the page to import.
+2. `bun add playwright && bunx playwright install chromium` (or the npm equivalent), next to the server.
 
-The executor (boot a page that imports pretext and `page.evaluate`s `prepare()` + the layout
-APIs over the inputs) is contract-stubbed in `src/layout-run.ts` and lands in a follow-up; the
-input/return shape and the guard ship now so callers can code against a stable contract.
+No separate `@chenglou/pretext` install is needed at runtime: the real engine ships pre-bundled for
+the page as `dist/pretext-browser.js` (built from the published package by `bun run build:browser`).
+The Node server bundle stays self-contained — `playwright` is an optional, dynamically-imported
+**external** dependency, never loaded unless this tool is both enabled and called.
+
+```sh
+bun run test:layout   # PRETEXT_ENABLE_LAYOUT=1 bun test src/layout-run.test.ts (launches Chromium)
+```
 
 ## Layout
 
 ```
 src/
-├── server.ts      MCP wiring (low-level SDK Server + JSON-Schema tools, stdio)
-├── knowledge.ts   loads ../knowledge (api, pitfalls, typography, recipes) — single source of truth
-├── lint.ts        the static linter (pure; implements pitfalls.json detect heuristics)
-├── lint.test.ts   linter unit tests (bun test)
-└── layout-run.ts  Phase-2 contract + guard
-scripts/smoke.ts   end-to-end MCP smoke test (spawns the bundle under plain node)
-dist/server.js     self-contained bundle (committed; built via `bun run build`)
+├── server.ts          MCP wiring (low-level SDK Server + JSON-Schema tools, stdio)
+├── knowledge.ts       loads ../knowledge (api, pitfalls, typography, recipes) — single source of truth
+├── lint.ts            static linter (pure; implements pitfalls.json detect heuristics)
+├── lint.test.ts       linter unit tests
+├── layout-run.ts      Phase-2 executor (lazy, reused headless-Chromium browser)
+└── layout-run.test.ts Phase-2 integration test (skips unless PRETEXT_ENABLE_LAYOUT=1)
+browser/pretext-entry.ts   browser entry: exposes @chenglou/pretext on window.pretext
+scripts/smoke.ts           end-to-end MCP smoke test (spawns the bundle under plain node)
+dist/server.js             self-contained Node bundle (committed; `bun run build`)
+dist/pretext-browser.js    committed browser bundle of @chenglou/pretext, injected into the page
 ```

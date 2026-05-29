@@ -86,7 +86,7 @@ A bundled stdio MCP server that serves the canonical knowledge to any connected 
 | `pretext_pitfalls` | the footgun catalog (optionally filtered) |
 | `pretext_lint` | static lint of pretext code for the 11 footguns — line numbers + fixes, never executes |
 | `pretext_catalog` | lists recipes, pitfalls, resources |
-| `pretext_layout_run` | **Phase 2 (gated)**: real `{height, lineCount, lines}` via headless Chromium |
+| `pretext_layout_run` | **Phase 2 (gated)**: real `{height, lineCount, lines, maxLineWidth}` via headless Chromium — runs the actual engine, returns ground-truth numbers |
 
 Resources: `pretext://api`, `pretext://pitfalls`, `pretext://typography`, `pretext://recipes/<name>`.
 
@@ -112,10 +112,14 @@ The server ships as a single self-contained `mcp/dist/server.js` (all deps bundl
 
 ```sh
 cd mcp
-bun install          # dev only — runtime needs nothing (bundle is self-contained)
-bun test             # linter unit tests
-bun run build        # rebuild dist/server.js
+bun install          # dev only — Phase-1 runtime needs nothing (bundle is self-contained)
+bun test             # linter + Phase-2 disabled-path tests (no browser)
+bun run build        # rebuild dist/pretext-browser.js + dist/server.js
 bun run scripts/smoke.ts   # end-to-end MCP smoke test under plain node
+
+# Enable Phase 2 (real headless-Chromium layout via pretext_layout_run):
+bun add playwright && bunx playwright install chromium
+bun run test:layout  # PRETEXT_ENABLE_LAYOUT=1 — exercises real layout in Chromium
 ```
 
 When you change pretext knowledge, **edit `knowledge/` once** — skills and the MCP both read it (see [`AGENTS.md`](AGENTS.md)).

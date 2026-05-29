@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createRequire } from "node:module";
 var __create = Object.create;
 var __getProtoOf = Object.getPrototypeOf;
 var __defProp = Object.defineProperty;
@@ -43,6 +44,7 @@ var __export = (target, all) => {
       set: __exportSetter.bind(all, name)
     });
 };
+var __require = /* @__PURE__ */ createRequire(import.meta.url);
 
 // node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS((exports) => {
@@ -14447,18 +14449,103 @@ function lint(code, pitfalls) {
 }
 
 // src/layout-run.ts
+import { readFileSync as readFileSync2, existsSync as existsSync2 } from "node:fs";
+import { dirname as dirname2, join as join2, resolve as resolve2 } from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 function layoutRunEnabled() {
   const v = process.env.PRETEXT_ENABLE_LAYOUT;
   return v === "1" || v === "true";
 }
-async function layoutRun(_input) {
+var browserPromise;
+var pagePromise;
+function resolveBrowserBundle() {
+  const env = process.env.PRETEXT_BROWSER_BUNDLE;
+  if (env && existsSync2(env))
+    return env;
+  const dir = dirname2(fileURLToPath2(import.meta.url));
+  for (const c of [
+    join2(dir, "pretext-browser.js"),
+    resolve2(dir, "../dist/pretext-browser.js")
+  ]) {
+    if (existsSync2(c))
+      return c;
+  }
+  return null;
+}
+async function getPage() {
+  if (!browserPromise) {
+    const pw = await import("playwright");
+    browserPromise = pw.chromium.launch({ headless: true });
+  }
+  const browser = await browserPromise;
+  if (!pagePromise) {
+    pagePromise = (async () => {
+      const bundle = resolveBrowserBundle();
+      if (!bundle)
+        throw new Error("pretext-browser.js not found — run `bun run build:browser`");
+      const page = await browser.newPage();
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>');
+      await page.addScriptTag({ content: readFileSync2(bundle, "utf8") });
+      return page;
+    })();
+  }
+  return pagePromise;
+}
+async function layoutRun(input) {
   if (!layoutRunEnabled()) {
     return {
       enabled: false,
-      message: "Real layout execution is disabled. This server returns verified knowledge + a static linter without it. " + "To get ground-truth { height, lineCount, lines } numbers, enable Phase 2: set PRETEXT_ENABLE_LAYOUT=1 and " + "install `playwright` plus a built @chenglou/pretext, then this tool runs the real engine in headless Chromium. " + 'See mcp/README.md "Phase 2". Until then, use pretext_recipe + pretext_lint to write correct measurement code.'
+      message: "Real layout execution is disabled. This server returns verified knowledge + a static linter without it. To get ground-truth { height, lineCount, lines } numbers, set PRETEXT_ENABLE_LAYOUT=1 and install Playwright + Chromium (`bun add playwright && bunx playwright install chromium`, or npm). Until then, use pretext_recipe + pretext_lint."
     };
   }
-  throw new Error("PRETEXT_ENABLE_LAYOUT is set but the headless-Chromium executor is not bundled in this build. " + 'Install playwright and build @chenglou/pretext, then wire the executor per mcp/README.md "Phase 2".');
+  try {
+    await import("playwright");
+  } catch {
+    return {
+      enabled: false,
+      message: "PRETEXT_ENABLE_LAYOUT is set, but `playwright` is not installed where this server runs. Install it next to the server: `bun add playwright && bunx playwright install chromium` (or the npm equivalent), then retry."
+    };
+  }
+  let browser;
+  let page;
+  try {
+    page = await getPage();
+    browser = await browserPromise;
+  } catch (err) {
+    await closeLayoutRunner();
+    return {
+      enabled: false,
+      message: "Could not launch headless Chromium: " + (err instanceof Error ? err.message : String(err)) + ". Install the browser with `bunx playwright install chromium`."
+    };
+  }
+  if (input.fontFaceCss) {
+    await page.addStyleTag({ content: input.fontFaceCss });
+  }
+  const out = await page.evaluate((a) => {
+    const w = globalThis;
+    const P = w.pretext;
+    const prepared = P.prepareWithSegments(a.text, a.font, a.options ?? {});
+    const res = P.layoutWithLines(prepared, a.maxWidth, a.lineHeight);
+    const stats = P.measureLineStats(prepared, a.maxWidth);
+    return {
+      height: res.height,
+      lineCount: res.lineCount,
+      maxLineWidth: stats.maxLineWidth,
+      lines: res.lines.map((l) => l.text),
+      fontAvailable: !!(w.document.fonts && w.document.fonts.check && w.document.fonts.check(a.font))
+    };
+  }, input);
+  return { enabled: true, engine: `chromium ${browser.version()}`, ...out };
+}
+async function closeLayoutRunner() {
+  const b = browserPromise;
+  browserPromise = undefined;
+  pagePromise = undefined;
+  if (b) {
+    try {
+      await (await b).close();
+    } catch {}
+  }
 }
 
 // src/server.ts
@@ -14523,6 +14610,10 @@ var TOOLS = [
             wordBreak: { type: "string", enum: ["normal", "keep-all"] },
             letterSpacing: { type: "number" }
           }
+        },
+        fontFaceCss: {
+          type: "string",
+          description: "optional CSS (e.g. @font-face rules) injected before measuring so a web font loads"
         }
       },
       required: ["text", "font", "maxWidth", "lineHeight"]
@@ -14641,3 +14732,8 @@ var transport = new StdioServerTransport;
 await server.connect(transport);
 process.stderr.write(`[pretext-mcp] ready
 `);
+for (const sig of ["SIGINT", "SIGTERM"]) {
+  process.on(sig, () => {
+    closeLayoutRunner().finally(() => process.exit(0));
+  });
+}
