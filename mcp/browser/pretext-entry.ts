@@ -14,6 +14,11 @@ import * as rich from '@chenglou/pretext/rich-inline'
 import { placeRuns } from '../../lib/place-runs.ts'
 import { makeLayoutBox } from '../../lib/layout-box.ts'
 import { runsToSVG, renderRunsToCanvas, renderRunsToDOM, parseFont } from '../../lib/render.ts'
+import { balanceWidth, prettyWidth, searchNarrowestWidth } from '../../lib/balance.ts'
+import { optimalBreaks } from '../../lib/knuth-plass.ts'
+import { fontFromStyle, fontFromElement } from '../../lib/css-sync.ts'
+import { computeFontOverrides } from '../../lib/font-fallback.ts'
+import { fitFontSize, toClamp, intrinsicSizes, lineClampInfo, cssVars } from '../../lib/css-bridge.ts'
 
 // Wire the dependency-free layoutBox factory with the real pretext line API.
 const layoutBox = makeLayoutBox(core as unknown as { prepareWithSegments: any; layoutWithLines: any })
@@ -27,4 +32,16 @@ const layoutBox = makeLayoutBox(core as unknown as { prepareWithSegments: any; l
   renderRunsToCanvas,
   renderRunsToDOM,
   parseFont,
+  balanceWidth,
+  prettyWidth,
+  searchNarrowestWidth,
+  optimalBreaks,
+  fontFromStyle,
+  fontFromElement,
+  computeFontOverrides,
+  fitFontSize,
+  toClamp,
+  intrinsicSizes,
+  lineClampInfo,
+  cssVars,
 }

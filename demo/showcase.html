@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pretexter — live showcase</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231b1813'/><text x='16' y='24' font-family='Georgia,serif' font-size='23' font-weight='700' text-anchor='middle' fill='%23c8371c'>P</text></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..820&family=Inter:wght@400;500;700&family=Space+Mono&display=swap" rel="stylesheet" />
+<style>
+  :root{ --paper:#f4efe3; --ink:#1b1813; --ink-2:#46402f; --ink-3:#6f6450; --accent:#c8371c; --rule:#cdc2a6;
+    --inter:'Inter',system-ui,sans-serif; --display:'Fraunces',Georgia,serif; --mono:'Space Mono',monospace; }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--paper); color:var(--ink); font-family:var(--inter); line-height:1.5; padding:clamp(28px,5vw,72px); max-width:1000px; margin:0 auto}
+  h1{font-family:var(--display); font-weight:800; font-size:clamp(2.4rem,7vw,4rem); letter-spacing:-.03em; line-height:.95; margin:0}
+  .sub{color:var(--ink-2); max-width:60ch; margin:.6em 0 0}
+  .live{font-family:var(--mono); font-size:.7rem; letter-spacing:.2em; text-transform:uppercase; color:var(--accent); display:inline-flex; align-items:center; gap:.5em}
+  .live::before{content:""; width:8px; height:8px; border-radius:50%; background:var(--accent)}
+  section{margin-top:clamp(34px,5vw,60px); border-top:1px solid var(--rule); padding-top:clamp(20px,3vw,34px)}
+  h2{font-family:var(--display); font-weight:620; font-size:1.5rem; letter-spacing:-.02em; margin:0 0 .2em}
+  .note{font-family:var(--mono); font-size:.72rem; color:var(--ink-3); margin:.2em 0 1.2em}
+  .cap{font-family:var(--mono); font-size:.7rem; color:var(--accent); margin-top:.6em}
+
+  /* chat bubbles — width is shrink-wrapped by pretext */
+  .thread{display:flex; flex-direction:column; gap:.6em; align-items:flex-start}
+  .bubble{background:#fff; border:1px solid var(--rule); border-radius:14px 14px 14px 4px; padding:10px 14px; font-size:15px; line-height:20px; font-family:var(--inter); box-shadow:2px 3px 0 rgba(0,0,0,.04)}
+  .bubble.me{align-self:flex-end; background:var(--ink); color:var(--paper); border-radius:14px 14px 4px 14px}
+
+  /* balanced headline comparison */
+  .cols{display:grid; grid-template-columns:1fr 1fr; gap:24px}
+  @media(max-width:640px){ .cols{grid-template-columns:1fr} }
+  .head-demo{font-family:var(--display); font-weight:700; font-size:26px; line-height:32px; letter-spacing:-.01em; color:var(--ink); background:#fff; border:1px solid var(--rule); padding:16px; border-radius:10px}
+  .tag{font-family:var(--mono); font-size:.66rem; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-3); margin-bottom:.5em}
+  canvas{border:1px solid var(--rule); border-radius:10px; background:#fff; max-width:100%}
+  #status{font-family:var(--mono); font-size:.75rem; color:var(--ink-3); margin-top:8px}
+</style>
+</head>
+<body>
+  <p class="live">live · running @chenglou/pretext in your browser</p>
+  <h1>Pretexter showcase</h1>
+  <p class="sub">Every block below is laid out by the <b>real</b> toolkit (pretext + the pure <code>lib/</code> kit) — no hardcoded sizes. Open the console to see the numbers it computed.</p>
+  <p id="status">⏳ loading fonts &amp; engine…</p>
+
+  <section id="s-bubbles">
+    <h2>1 · Shrink-wrapped chat bubbles</h2>
+    <p class="note">each bubble's width = ceil(measureLineStats(text, maxWidth).maxLineWidth) + padding → hugs its text on every line</p>
+    <div class="thread" id="thread"></div>
+  </section>
+
+  <section id="s-balance">
+    <h2>2 · Balanced headline</h2>
+    <p class="note">balanceWidth() binary-searches the narrowest width keeping the same line count → an even rag, no runt last line</p>
+    <div class="cols">
+      <div><div class="tag">Greedy (default wrap)</div><div class="head-demo" id="head-greedy"></div></div>
+      <div><div class="tag">Balanced (pretext)</div><div class="head-demo" id="head-balanced"></div></div>
+    </div>
+  </section>
+
+  <section id="s-canvas">
+    <h2>3 · Centered paragraph on &lt;canvas&gt;</h2>
+    <p class="note">layoutBox({align:{h:'center',v:'middle'}}) → positioned runs → renderRunsToCanvas (no DOM text)</p>
+    <canvas id="cv" width="640" height="320"></canvas>
+    <div class="cap" id="cv-cap"></div>
+  </section>
+
+<script src="../mcp/dist/pretext-browser.js"></script>
+<script>
+(async function(){
+  const status = document.getElementById('status');
+  try{
+    await document.fonts.ready;
+    const P = window.pretext;
+    if(!P) throw new Error('pretext kit not loaded');
+    const results = {};
+
+    // 1 — shrink-wrapped bubbles
+    const FONT = '15px Inter';
+    const PAD = 14, MAXW = 320;
+    const msgs = [
+      {t:'Hi!', me:false},
+      {t:'Sounds good — see you at 6.', me:true},
+      {t:'This one is long enough that it has to wrap onto a couple of lines, and the bubble still hugs the widest line exactly.', me:false},
+    ];
+    const thread = document.getElementById('thread');
+    results.bubbles = [];
+    for(const m of msgs){
+      const prepared = P.prepareWithSegments(m.t, FONT);
+      const stats = P.measureLineStats(prepared, MAXW - PAD*2);
+      const w = Math.ceil(stats.maxLineWidth) + PAD*2;
+      const el = document.createElement('div');
+      el.className = 'bubble' + (m.me?' me':'');
+      el.textContent = m.t;
+      el.style.width = w + 'px';
+      thread.appendChild(el);
+      results.bubbles.push({ text:m.t.slice(0,24), contentWidth: Math.round(stats.maxLineWidth), bubbleWidth: w, lines: stats.lineCount });
+    }
+
+    // 2 — balanced headline
+    const HEAD = 'Typography that reads as considered, not merely wrapped';
+    const HFONT = '700 26px Fraunces';
+    const HMAX = 360;
+    const hp = P.prepareWithSegments(HEAD, HFONT);
+    const greedyLines = P.measureLineStats(hp, HMAX).lineCount;
+    const balanced = P.balanceWidth((wq)=>P.measureLineStats(hp, wq).lineCount, HMAX);
+    document.getElementById('head-greedy').textContent = HEAD;
+    document.getElementById('head-greedy').style.maxWidth = HMAX + 'px';
+    document.getElementById('head-balanced').textContent = HEAD;
+    document.getElementById('head-balanced').style.maxWidth = Math.ceil(balanced) + 'px';
+    results.balance = { greedyMaxWidth: HMAX, greedyLines, balancedWidth: Math.ceil(balanced), balancedLines: P.measureLineStats(hp, balanced).lineCount };
+
+    // 3 — centered paragraph on canvas
+    const cv = document.getElementById('cv');
+    const ctx = cv.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const CW = 640, CH = 320, CFONT = '500 22px Inter', LH = 30;
+    cv.width = CW*dpr; cv.height = CH*dpr; cv.style.width = CW+'px'; cv.style.height = CH+'px';
+    ctx.scale(dpr,dpr);
+    ctx.clearRect(0,0,CW,CH);
+    const layout = P.layoutBox({ text:'Measure a lot. Render once. Centered perfectly inside this box — horizontally and vertically — by pretext.', font:CFONT, width:CW-80, height:CH, lineHeight:LH, align:{h:'center', v:'middle'} });
+    ctx.translate(40, 0);
+    P.renderRunsToCanvas(ctx, layout, { font:CFONT, fill:'#1b1813' });
+    document.getElementById('cv-cap').textContent = `${layout.lineCount} lines · block ${Math.round(layout.blockWidth)}×${Math.round(layout.blockHeight)} · centered`;
+    results.canvas = { lineCount: layout.lineCount, blockWidth: Math.round(layout.blockWidth), runs: layout.runs.length };
+
+    window.__demo = results;
+    status.textContent = '✅ rendered live by pretext — ' + results.bubbles.length + ' bubbles, headline balanced ' + results.balance.greedyMaxWidth + 'px→' + results.balance.balancedWidth + 'px, canvas ' + results.canvas.lineCount + ' lines';
+    console.log('[pretexter showcase] computed:', results);
+  }catch(e){
+    status.textContent = '❌ ' + e.message;
+    window.__demo = { error: e.message };
+    console.error(e);
+  }
+})();
+</script>
+</body>
+</html>

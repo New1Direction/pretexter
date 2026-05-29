@@ -4175,6 +4175,204 @@ ${tspans}
     }
   }
 
+  // ../lib/balance.ts
+  function searchNarrowestWidth(accept, hi, lo = 1) {
+    const top = Math.ceil(hi);
+    if (!accept(top))
+      return null;
+    let a = Math.max(1, Math.floor(lo));
+    let b = top;
+    while (a < b) {
+      const mid = Math.floor((a + b) / 2);
+      if (accept(mid))
+        b = mid;
+      else
+        a = mid + 1;
+    }
+    return a;
+  }
+  function balanceWidth(lineCountAt, maxWidth, opts = {}) {
+    const target = lineCountAt(maxWidth);
+    return searchNarrowestWidth((w) => lineCountAt(w) <= target, maxWidth, opts.minWidth ?? 1) ?? Math.ceil(maxWidth);
+  }
+  function prettyWidth(probeAt, maxWidth, opts = {}) {
+    const ratio = opts.minLastLineRatio ?? 0.25;
+    const target = probeAt(maxWidth).lineCount;
+    const accept = (w) => {
+      const p = probeAt(w);
+      if (p.lineCount > target)
+        return false;
+      if (p.lineCount <= 1)
+        return true;
+      return p.lastLineWidth >= ratio * w;
+    };
+    const found = searchNarrowestWidth(accept, maxWidth, opts.minWidth ?? 1);
+    if (found != null)
+      return found;
+    return balanceWidth((w) => probeAt(w).lineCount, maxWidth, { minWidth: opts.minWidth });
+  }
+
+  // ../lib/knuth-plass.ts
+  function optimalBreaks(wordWidths, opts) {
+    const n = wordWidths.length;
+    if (n === 0)
+      return [];
+    const { maxWidth, spaceWidth } = opts;
+    const lastLineFree = opts.lastLineFree ?? true;
+    const prefix = [0];
+    for (let k = 0;k < n; k++)
+      prefix.push(prefix[k] + wordWidths[k]);
+    const lineWidth = (i2, j) => prefix[j] - prefix[i2] + (j - i2 - 1) * spaceWidth;
+    const lineCost = (i2, j) => {
+      const w = lineWidth(i2, j);
+      if (w > maxWidth) {
+        if (j === i2 + 1)
+          return (w - maxWidth) * (w - maxWidth) * 1000 + 1e6;
+        return Infinity;
+      }
+      if (lastLineFree && j === n)
+        return 0;
+      const slack = maxWidth - w;
+      return slack * slack;
+    };
+    const dp = new Array(n + 1).fill(Infinity);
+    const next = new Array(n + 1).fill(-1);
+    dp[n] = 0;
+    for (let i2 = n - 1;i2 >= 0; i2--) {
+      for (let j = i2 + 1;j <= n; j++) {
+        const c = lineCost(i2, j);
+        if (c === Infinity) {
+          if (j > i2 + 1)
+            break;
+          else
+            continue;
+        }
+        const total = c + dp[j];
+        if (total < dp[i2]) {
+          dp[i2] = total;
+          next[i2] = j;
+        }
+      }
+    }
+    const lines = [];
+    let i = 0;
+    while (i < n && next[i] !== -1) {
+      const j = next[i];
+      const line = [];
+      for (let k = i;k < j; k++)
+        line.push(k);
+      lines.push(line);
+      i = j;
+    }
+    return lines;
+  }
+
+  // ../lib/css-sync.ts
+  var SYSTEM_FONT = /\b(system-ui|-apple-system|BlinkMacSystemFont|ui-(sans-serif|serif|monospace|rounded))\b/i;
+  function fontFromStyle(cs, opts = {}) {
+    const warnings = [];
+    const sizePx = parseFloat(cs.fontSize) || 16;
+    const style = /italic|oblique/i.test(cs.fontStyle ?? "") ? "italic " : "";
+    const wRaw = (cs.fontWeight ?? "").trim();
+    const weight = wRaw && wRaw !== "400" && wRaw !== "normal" ? `${wRaw} ` : "";
+    const family = (cs.fontFamily ?? "sans-serif").trim();
+    if (SYSTEM_FONT.test(family)) {
+      warnings.push("font-family resolves to a system font (e.g. system-ui), which is unsafe for measurement on macOS — substitute the concrete resolved family name before measuring (pitfall system-ui-unsafe).");
+    }
+    const font = `${style}${weight}${cs.fontSize} ${family}`.replace(/\s+/g, " ").trim();
+    let lineHeight;
+    const lhRaw = (cs.lineHeight ?? "").trim();
+    if (lhRaw && /px$/.test(lhRaw)) {
+      lineHeight = parseFloat(lhRaw);
+    } else if (lhRaw && /^\d*\.?\d+$/.test(lhRaw)) {
+      lineHeight = parseFloat(lhRaw) * sizePx;
+    } else {
+      const factor = opts.normalLineHeightFactor ?? 1.2;
+      lineHeight = sizePx * factor;
+      warnings.push(`line-height resolved to '${lhRaw || "normal"}' (no px) — using ${factor} × font-size = ${lineHeight}px. Pin a numeric/px line-height in CSS, or pass the measured value, for exact results (pitfall lineheight-not-synced).`);
+    }
+    const options = {};
+    const ls = parseFloat(cs.letterSpacing ?? "");
+    if (!Number.isNaN(ls) && ls !== 0)
+      options.letterSpacing = ls;
+    const ws = (cs.whiteSpace ?? "normal").trim();
+    if (ws === "pre-wrap")
+      options.whiteSpace = "pre-wrap";
+    else if (ws && ws !== "normal")
+      warnings.push(`white-space: ${ws} is outside pretext's modeled surface (normal | pre-wrap) — fall back to DOM measurement for this element.`);
+    const wb = (cs.wordBreak ?? "normal").trim();
+    if (wb === "keep-all")
+      options.wordBreak = "keep-all";
+    else if (wb && wb !== "normal")
+      warnings.push(`word-break: ${wb} is outside pretext's modeled surface (normal | keep-all) — results may drift.`);
+    return { font, lineHeight, options, warnings };
+  }
+  function fontFromElement(el, opts) {
+    const cs = globalThis.getComputedStyle(el);
+    return fontFromStyle(cs, opts);
+  }
+
+  // ../lib/font-fallback.ts
+  var pct = (n) => Math.round(n * 1000) / 10;
+  function computeFontOverrides(web, fallback, o) {
+    const sizeAdjustRatio = web.avgAdvance / fallback.avgAdvance;
+    const upm = web.unitsPerEm;
+    const ascent = web.ascent / (upm * sizeAdjustRatio) * 100;
+    const descent = Math.abs(web.descent) / (upm * sizeAdjustRatio) * 100;
+    const lineGap = (web.lineGap ?? 0) / (upm * sizeAdjustRatio) * 100;
+    const sizeAdjust = sizeAdjustRatio * 100;
+    const css = `@font-face {
+` + `  font-family: '${o.fallbackFamily}';
+` + `  src: local('${o.localName}');
+` + `  size-adjust: ${pct(sizeAdjust / 100)}%;
+` + `  ascent-override: ${pct(ascent / 100)}%;
+` + `  descent-override: ${pct(descent / 100)}%;
+` + `  line-gap-override: ${pct(lineGap / 100)}%;
+` + `}
+` + `/* then: font-family: '${o.family}', '${o.fallbackFamily}', sans-serif; */`;
+    return {
+      sizeAdjust: pct(sizeAdjustRatio),
+      ascentOverride: pct(ascent / 100),
+      descentOverride: pct(descent / 100),
+      lineGapOverride: pct(lineGap / 100),
+      css
+    };
+  }
+
+  // ../lib/css-bridge.ts
+  function fitFontSize(fits, opts) {
+    let lo = Math.max(1, Math.floor(opts.min ?? 1));
+    let hi = Math.floor(opts.max);
+    let best = lo;
+    while (lo <= hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (fits(mid)) {
+        best = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return best;
+  }
+  function toClamp(minPx, preferredVw, maxPx) {
+    return `clamp(${minPx}px, ${preferredVw}vw, ${maxPx}px)`;
+  }
+  function intrinsicSizes(opts) {
+    return { minContent: opts.widestWord, maxContent: opts.naturalWidth, fitContent: opts.wrappedMax };
+  }
+  function lineClampInfo(total, clamp) {
+    const visibleLines = Math.min(total, clamp);
+    return { clamped: total > clamp, visibleLines, hiddenLines: Math.max(0, total - clamp) };
+  }
+  function cssVars(layout2) {
+    return {
+      "--lines": String(layout2.lineCount),
+      "--block-h": `${Math.round(layout2.blockHeight * 100) / 100}px`,
+      "--fit-size": `${Math.round(layout2.blockWidth * 100) / 100}px`
+    };
+  }
+
   // browser/pretext-entry.ts
   var layoutBox = makeLayoutBox(exports_layout);
   globalThis.pretext = {
@@ -4185,6 +4383,18 @@ ${tspans}
     runsToSVG,
     renderRunsToCanvas,
     renderRunsToDOM,
-    parseFont
+    parseFont,
+    balanceWidth,
+    prettyWidth,
+    searchNarrowestWidth,
+    optimalBreaks,
+    fontFromStyle,
+    fontFromElement,
+    computeFontOverrides,
+    fitFontSize,
+    toClamp,
+    intrinsicSizes,
+    lineClampInfo,
+    cssVars
   };
 })();
