@@ -1,6 +1,6 @@
 ---
 name: pretext
-description: Use when measuring or laying out text without DOM reflow with @chenglou/pretext (or "pretext") — computing wrapped text height, line counts, line breaking, shrink-wrap / intrinsic widths, balanced or justified text, masonry columns, overflow checks, list virtualization, canvas/SVG text rendering, float-aware flow, inline chips/mentions/code-spans, or RTL/bidi/CJK/multilingual layout. Routes to the right spoke skill, API, and recipe.
+description: Use when measuring or laying out text without DOM reflow with @chenglou/pretext (or "pretext") — computing wrapped text height, line counts, line breaking, shrink-wrap / intrinsic widths, balanced or justified text, masonry columns, overflow checks, list virtualization, a high-level layout box with horizontal/vertical alignment, rendering text to DOM/SVG/Canvas/WebGL, vertical or CJK writing-mode, per-glyph/per-cluster metrics & glyph shaping, float-aware flow, inline chips/mentions/code-spans, or RTL/bidi/CJK/multilingual layout. Routes to the right spoke skill, API, and recipe.
 ---
 
 # pretext — hub
@@ -43,6 +43,10 @@ const { height, lineCount } = layout(prepared, 320, 24) // hot path; relayout on
 | Inline chips / mentions / code spans | `prepareRichInline` + rich-inline line APIs | [rich-chips-mentions](../../knowledge/recipes/rich-chips-mentions.md) | **pretext-rich-inline** |
 | RTL / bidi, CJK `keep-all`, soft hyphen, locale | `setLocale`, `{ wordBreak }`, soft-hyphen input | [rtl-arabic](../../knowledge/recipes/rtl-arabic.md), [cjk-keep-all](../../knowledge/recipes/cjk-keep-all.md), [soft-hyphenation](../../knowledge/recipes/soft-hyphenation.md) | **pretext-i18n** |
 | `pre-wrap` textarea / editor sizing | `prepare` with `{ whiteSpace: 'pre-wrap' }` | [prewrap-textarea](../../knowledge/recipes/prewrap-textarea.md) | **pretext-measure** |
+| Easy "text + box + alignment → positioned runs" | `makeLayoutBox` / `placeRuns` | [layout-box](../../knowledge/recipes/layout-box.md) | **pretext-render** |
+| Draw runs to DOM / SVG / Canvas / WebGL | `renderRunsToDOM/SVG/Canvas`, SDF atlas | [render-dom](../../knowledge/recipes/render-dom.md), [render-svg](../../knowledge/recipes/render-svg.md), [render-canvas](../../knowledge/recipes/render-canvas.md), [webgl-sdf-text](../../knowledge/recipes/webgl-sdf-text.md) | **pretext-render** |
+| Vertical / CJK writing-mode | `placeRuns` `writingMode: 'vertical-rl'` | [vertical-cjk](../../knowledge/recipes/vertical-cjk.md) | **pretext-render** |
+| Per-glyph / per-cluster metrics, true shaping | Canvas TextMetrics, DOM Range, HarfBuzz/fontkit | [per-glyph-metrics](../../knowledge/recipes/per-glyph-metrics.md), [harfbuzz-shaping](../../knowledge/recipes/harfbuzz-shaping.md) | **pretext-shaping** |
 
 ## Top 5 pitfalls
 
@@ -61,10 +65,12 @@ Full list with bad/good code in [`../../knowledge/pitfalls.md`](../../knowledge/
 - inline chips / mentions / code-spans (rich-inline entrypoint) → **pretext-rich-inline**
 - beautiful / balanced / justified / masonry / editorial / type-art → **pretext-typography**
 - RTL / bidi / CJK / `keep-all` / soft-hyphen / locale → **pretext-i18n**
+- easy high-level layout box, alignment (H/V), rendering to DOM/SVG/Canvas/WebGL, vertical/CJK writing-mode → **pretext-render**
+- per-glyph / per-cluster metrics, TextMetrics, true glyph shaping (HarfBuzz/fontkit) → **pretext-shaping**
 
-Commands: `/pretext-new` (scaffold), `/pretext-review` (audit usage), `/pretext-demo` (run a reference demo), `/pretext-explain` (explain a concept). The `pretext-reviewer` subagent audits code for these pitfalls.
+Commands: `/pretext-new` (scaffold), `/pretext-review` (audit usage), `/pretext-demo` (run a reference demo), `/pretext-explain` (explain a concept). The `pretext-reviewer` subagent audits code for these pitfalls. The bundled MCP server also offers `pretext_layout_run`, `pretext_glyph_metrics`, and `pretext_render_preview` (gated Phase-2 tools that run real headless Chromium for ground-truth numbers / a PNG preview).
 
-## Recipe catalog (15)
+## Recipe catalog (23)
 
 - [measure-height-react](../../knowledge/recipes/measure-height-react.md) — React hook for wrapped height with prepare-once/relayout.
 - [virtualize-list](../../knowledge/recipes/virtualize-list.md) — per-item heights for a virtualized list without rendering.
@@ -81,3 +87,11 @@ Commands: `/pretext-new` (scaffold), `/pretext-review` (audit usage), `/pretext-
 - [soft-hyphenation](../../knowledge/recipes/soft-hyphenation.md) — soft hyphens that materialize as trailing `-`.
 - [server-side-height](../../knowledge/recipes/server-side-height.md) — guard `Intl.Segmenter`/canvas and measure off the main path.
 - [prewrap-textarea](../../knowledge/recipes/prewrap-textarea.md) — `pre-wrap` sizing for textareas/editors.
+- [layout-box](../../knowledge/recipes/layout-box.md) — one-call high-level API: text + box + alignment → positioned runs.
+- [render-dom](../../knowledge/recipes/render-dom.md) — paint positioned runs to absolutely-placed DOM elements.
+- [render-svg](../../knowledge/recipes/render-svg.md) — `runsToSVG` → one `<tspan>` per line (pure, server-safe).
+- [render-canvas](../../knowledge/recipes/render-canvas.md) — paint runs to Canvas 2D with baseline-correct `fillText`.
+- [webgl-sdf-text](../../knowledge/recipes/webgl-sdf-text.md) — WebGL text via an SDF glyph atlas (advanced).
+- [vertical-cjk](../../knowledge/recipes/vertical-cjk.md) — vertical / CJK writing-mode layout on top of pretext.
+- [per-glyph-metrics](../../knowledge/recipes/per-glyph-metrics.md) — Canvas TextMetrics + per-grapheme advances + DOM Range boxes.
+- [harfbuzz-shaping](../../knowledge/recipes/harfbuzz-shaping.md) — true per-glyph shaping with HarfBuzz/fontkit.

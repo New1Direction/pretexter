@@ -12,11 +12,12 @@ Pretexter gives your agents the knowledge and tooling to produce **stunning, smo
 pretexter/
 ├── knowledge/        ← single source of truth: api.md, pitfalls.json/.md, typography.md, 15 recipes
 ├── reference/        ← curated, unmodified vendor of pretext src + demos + docs (offline ground truth)
-├── skills/           ← pretext (hub) + 5 spokes: measure · manual-layout · rich-inline · typography · i18n
+├── lib/              ← pure, tested layout kit: placeRuns · layoutBox · runsToSVG/Canvas/DOM
+├── skills/           ← pretext (hub) + 7 spokes: measure · manual-layout · rich-inline · typography · i18n · render · shaping
 ├── commands/         ← /pretext-new · /pretext-review · /pretext-demo · /pretext-explain
 ├── agents/           ← pretext-reviewer subagent
 ├── workflows/        ← pretext-build · pretext-audit (multi-agent orchestration)
-└── mcp/              ← bundled MCP server (knowledge + recipes + linter; Phase-2 real layout execution)
+└── mcp/              ← bundled MCP server (knowledge + recipes + linter; Phase-2 layout/glyph-metrics/preview)
 ```
 
 The **knowledge layer is canonical**: skills cite it, the MCP server serves it, the linter enforces it — so they can never drift. Every code snippet in the toolkit uses only real pretext exports, verified against `reference/src`.
@@ -52,6 +53,8 @@ Installing the plugin auto-discovers the skills, commands, and agent, **and auto
 | **pretext-rich-inline** | mixed-font inline flow with atomic chips/mentions, code spans, boundary-whitespace collapse |
 | **pretext-typography** | making it *beautiful*: balanced rag, justification, vertical rhythm, masonry, editorial composition, type art |
 | **pretext-i18n** | RTL/bidi, CJK `keep-all`, SE-Asian scripts, soft hyphens, locale |
+| **pretext-render** | the easy high-level layout box (text + box + alignment → positioned runs) and rendering to DOM / SVG / Canvas / WebGL, plus vertical/CJK writing-mode |
+| **pretext-shaping** | per-glyph / per-cluster metrics (Canvas TextMetrics, DOM Range) and true glyph shaping (HarfBuzz / fontkit) |
 
 ## The commands
 
@@ -82,11 +85,13 @@ A bundled stdio MCP server that serves the canonical knowledge to any connected 
 | Tool | Does |
 |---|---|
 | `pretext_api_reference` | the verified API (optionally filtered by query) |
-| `pretext_recipe` | a vetted recipe for a task (15 available) |
+| `pretext_recipe` | a vetted recipe for a task (23 available) |
 | `pretext_pitfalls` | the footgun catalog (optionally filtered) |
 | `pretext_lint` | static lint of pretext code for the 11 footguns — line numbers + fixes, never executes |
-| `pretext_catalog` | lists recipes, pitfalls, resources |
-| `pretext_layout_run` | **Phase 2 (gated)**: real `{height, lineCount, lines, maxLineWidth}` via headless Chromium — runs the actual engine, returns ground-truth numbers |
+| `pretext_catalog` | lists tools, recipes, pitfalls, resources |
+| `pretext_layout_run` | **Phase 2 (gated)**: real `{height, lineCount, lines, maxLineWidth}` via headless Chromium — ground-truth numbers |
+| `pretext_glyph_metrics` | **Phase 2 (gated)**: Canvas TextMetrics + per-grapheme advances + DOM Range boxes + optional HarfBuzz glyph shaping |
+| `pretext_render_preview` | **Phase 2 (gated)**: lays out + renders text in real Chromium and returns a **PNG** you can see |
 
 Resources: `pretext://api`, `pretext://pitfalls`, `pretext://typography`, `pretext://recipes/<name>`.
 

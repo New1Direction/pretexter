@@ -47,8 +47,9 @@ reference). It does **not** fork or modify the library.
 |---|---|
 | `knowledge/` | canonical: `api.md`, `pitfalls.json`/`.md`, `typography.md`, `recipes/*` |
 | `reference/` | read-only vendored pretext source + demos + docs (ground truth) |
-| `skills/` | hub `pretext` + spokes (`-measure`, `-manual-layout`, `-rich-inline`, `-typography`, `-i18n`) |
+| `lib/` | pure, tested layout kit: `place-runs.ts`, `layout-box.ts`, `render.ts` (no deps; bundled into the MCP page) |
+| `skills/` | hub `pretext` + spokes (`-measure`, `-manual-layout`, `-rich-inline`, `-typography`, `-i18n`, `-render`, `-shaping`) |
 | `commands/` | `/pretext-new`, `/pretext-review`, `/pretext-demo`, `/pretext-explain` |
 | `workflows/` | `pretext-build`, `pretext-audit` |
-| `mcp/` | bundled MCP server (knowledge + recipes + lint, plus gated headless-Chromium layout execution) |
+| `mcp/` | bundled MCP server (knowledge + recipes + lint, plus gated headless-Chromium layout/glyph-metrics/preview) |
 | `docs/superpowers/` | the design spec and implementation plan |
