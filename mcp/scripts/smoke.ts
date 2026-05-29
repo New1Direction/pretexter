@@ -1,0 +1,69 @@
+/**
+ * End-to-end smoke test: spawn the bundled server with plain `node` (no node_modules,
+ * knowledge resolved relative to dist) and drive it over the real MCP protocol.
+ * Run: bun run scripts/smoke.ts
+ */
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const serverPath = join(here, '../dist/server.js')
+
+const PLANTED = `import { prepare, layout } from '@chenglou/pretext'
+window.addEventListener('resize', () => { const p = prepare(t, '16px system-ui'); layout(p, w, 1.5) })`
+
+function assert(cond: unknown, msg: string) {
+  if (!cond) throw new Error('SMOKE FAIL: ' + msg)
+  console.log('  ✓ ' + msg)
+}
+
+const transport = new StdioClientTransport({
+  command: 'node',
+  args: [serverPath],
+  // Deliberately do NOT set PRETEXT_KNOWLEDGE_DIR — exercises relative resolution from dist/.
+  env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'PRETEXT_KNOWLEDGE_DIR')) as Record<string, string>,
+})
+const client = new Client({ name: 'pretexter-smoke', version: '0.0.0' })
+await client.connect(transport)
+
+const tools = await client.listTools()
+const names = tools.tools.map((t) => t.name).sort()
+assert(names.length === 6, `6 tools listed (got ${names.length}: ${names.join(', ')})`)
+for (const t of ['pretext_api_reference', 'pretext_recipe', 'pretext_pitfalls', 'pretext_lint', 'pretext_catalog', 'pretext_layout_run'])
+  assert(names.includes(t), `tool ${t} present`)
+
+const lintRes: any = await client.callTool({ name: 'pretext_lint', arguments: { code: PLANTED } })
+const lintText = lintRes.content[0].text as string
+assert(lintText.includes('rerun-prepare-on-resize'), 'lint flags rerun-prepare-on-resize')
+assert(lintText.includes('system-ui-unsafe'), 'lint flags system-ui-unsafe')
+
+const recipeRes: any = await client.callTool({ name: 'pretext_recipe', arguments: { task: 'shrinkwrap-bubble' } })
+assert((recipeRes.content[0].text as string).length > 200, 'recipe shrinkwrap-bubble returned')
+
+const badRecipe: any = await client.callTool({ name: 'pretext_recipe', arguments: { task: 'nope' } })
+assert(badRecipe.isError === true, 'unknown recipe is an error')
+
+const apiRes: any = await client.callTool({ name: 'pretext_api_reference', arguments: { query: 'layoutWithLines' } })
+assert((apiRes.content[0].text as string).includes('layoutWithLines'), 'api_reference query filters to layoutWithLines')
+
+const catalog: any = await client.callTool({ name: 'pretext_catalog', arguments: {} })
+const cat = JSON.parse(catalog.content[0].text as string)
+assert(cat.recipes.length === 15, `catalog lists 15 recipes (got ${cat.recipes.length})`)
+assert(cat.pitfalls.length === 11, `catalog lists 11 pitfalls (got ${cat.pitfalls.length})`)
+assert(cat.layoutExecution.startsWith('disabled'), 'layout execution disabled by default')
+
+const layoutRes: any = await client.callTool({ name: 'pretext_layout_run', arguments: { text: 'hi', font: '16px Inter', maxWidth: 100, lineHeight: 20 } })
+assert((layoutRes.content[0].text as string).includes('PRETEXT_ENABLE_LAYOUT'), 'layout_run returns Phase-2 guidance when disabled')
+
+const resources = await client.listResources()
+const uris = resources.resources.map((r) => r.uri)
+assert(uris.includes('pretext://api'), 'resource pretext://api listed')
+assert(uris.filter((u) => u.startsWith('pretext://recipes/')).length === 15, '15 recipe resources listed')
+
+const read: any = await client.readResource({ uri: 'pretext://api' })
+assert((read.contents[0].text as string).includes('@chenglou/pretext'), 'pretext://api resource readable')
+
+await client.close()
+console.log('\n✅ SMOKE PASSED — bundled server runs under plain node with relative knowledge resolution.')
