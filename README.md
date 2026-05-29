@@ -1,0 +1,125 @@
+# Pretexter
+
+**An all-in-one Claude Code plugin that makes agents experts at [`@chenglou/pretext`](https://github.com/chenglou/pretext)** — the library for fast, accurate, multilingual **text measurement & layout without DOM reflow** (line breaks, paragraph height, line counts, shrink-wrap widths, rich inline flow; rendering to DOM, Canvas, SVG, and server-side).
+
+Pretexter gives your agents the knowledge and tooling to produce **stunning, smooth, technically-correct typography** on demand: hub-and-spoke skills, slash commands, multi-agent workflows, a curated offline reference, and a bundled MCP server other tools can connect to.
+
+> Pretexter is *tooling about* pretext. It does not fork or modify the library. The real pretext source lives, unmodified, in [`reference/`](reference/PROVENANCE.md).
+
+## What's inside
+
+```
+pretexter/
+├── knowledge/        ← single source of truth: api.md, pitfalls.json/.md, typography.md, 15 recipes
+├── reference/        ← curated, unmodified vendor of pretext src + demos + docs (offline ground truth)
+├── skills/           ← pretext (hub) + 5 spokes: measure · manual-layout · rich-inline · typography · i18n
+├── commands/         ← /pretext-new · /pretext-review · /pretext-demo · /pretext-explain
+├── agents/           ← pretext-reviewer subagent
+├── workflows/        ← pretext-build · pretext-audit (multi-agent orchestration)
+└── mcp/              ← bundled MCP server (knowledge + recipes + linter; Phase-2 real layout execution)
+```
+
+The **knowledge layer is canonical**: skills cite it, the MCP server serves it, the linter enforces it — so they can never drift. Every code snippet in the toolkit uses only real pretext exports, verified against `reference/src`.
+
+## Install
+
+**Dev / quickest (loads for the session):**
+
+```sh
+claude --plugin-dir /path/to/pretexter
+```
+
+Use `/reload-plugins` after edits. Validate with `claude plugin validate /path/to/pretexter`.
+
+**Persistent (settings):** add to `~/.claude/settings.json` (or project `.claude/settings.json`):
+
+```jsonc
+{ "enabledPlugins": ["pretexter@local"],
+  "extraKnownMarketplaces": { "local": { "source": { "source": "github", "repo": "you/pretexter" } } } }
+```
+
+(Or push to a Git repo and `/plugin marketplace add` + `/plugin install pretexter@…`.)
+
+Installing the plugin auto-discovers the skills, commands, and agent, **and auto-wires the MCP server** (via `.claude-plugin/plugin.json`, using `${CLAUDE_PLUGIN_ROOT}` so it resolves in the plugin cache).
+
+## The skills (auto-trigger)
+
+| Skill | Use when… |
+|---|---|
+| **pretext** (hub) | any text measuring/wrapping/layout question — routes to the right spoke + recipe |
+| **pretext-measure** | you need height / lineCount with no DOM reflow: virtualization, overflow guards, masonry heights, layout-shift prevention |
+| **pretext-manual-layout** | laying out lines yourself: Canvas/SVG rendering, float-aware flow, shrink-wrap, cursors |
+| **pretext-rich-inline** | mixed-font inline flow with atomic chips/mentions, code spans, boundary-whitespace collapse |
+| **pretext-typography** | making it *beautiful*: balanced rag, justification, vertical rhythm, masonry, editorial composition, type art |
+| **pretext-i18n** | RTL/bidi, CJK `keep-all`, SE-Asian scripts, soft hyphens, locale |
+
+## The commands
+
+- `/pretext-new [describe component] [react\|canvas\|svg\|server]` — scaffold a correct, polished pretext component.
+- `/pretext-review [file or code]` — audit existing pretext usage against the 11 pitfalls + typography.
+- `/pretext-demo [effect] [react\|canvas\|svg]` — generate a polished demo in the upstream house style.
+- `/pretext-explain [layout need]` — "which API/approach do I use?" with a verified sketch.
+
+## The workflows (multi-agent)
+
+Plugins can't auto-register workflows, so run them explicitly with the Workflow tool (or copy into `.claude/workflows/`):
+
+```js
+// design → implement → 4-lens review → verify a polished feature
+Workflow({ scriptPath: "/path/to/pretexter/workflows/pretext-build.js",
+           args: { task: "a chat bubble that shrink-wraps to its text", target: "react",
+                   root: "/path/to/pretexter" } })
+
+// find every pretext usage in a codebase, check vs pitfalls, adversarially verify
+Workflow({ scriptPath: "/path/to/pretexter/workflows/pretext-audit.js",
+           args: { target: "/path/to/your/src", root: "/path/to/pretexter" } })
+```
+
+## The MCP server
+
+A bundled stdio MCP server that serves the canonical knowledge to any connected agent. **Phase 1 (shipping)** needs no browser and runs anywhere:
+
+| Tool | Does |
+|---|---|
+| `pretext_api_reference` | the verified API (optionally filtered by query) |
+| `pretext_recipe` | a vetted recipe for a task (15 available) |
+| `pretext_pitfalls` | the footgun catalog (optionally filtered) |
+| `pretext_lint` | static lint of pretext code for the 11 footguns — line numbers + fixes, never executes |
+| `pretext_catalog` | lists recipes, pitfalls, resources |
+| `pretext_layout_run` | **Phase 2 (gated)**: real `{height, lineCount, lines}` via headless Chromium |
+
+Resources: `pretext://api`, `pretext://pitfalls`, `pretext://typography`, `pretext://recipes/<name>`.
+
+**Connecting:**
+
+- **Claude Code (with the plugin):** automatic — enabling the plugin registers it.
+- **Claude Code (standalone):**
+  ```sh
+  claude mcp add pretext -e PRETEXT_KNOWLEDGE_DIR=/path/to/pretexter/knowledge \
+    -- node /path/to/pretexter/mcp/dist/server.js
+  ```
+- **Cursor / other stdio clients** (`mcp.json`):
+  ```json
+  { "mcpServers": { "pretext": {
+      "command": "node",
+      "args": ["/path/to/pretexter/mcp/dist/server.js"],
+      "env": { "PRETEXT_KNOWLEDGE_DIR": "/path/to/pretexter/knowledge" } } } }
+  ```
+
+The server ships as a single self-contained `mcp/dist/server.js` (all deps bundled) — **zero install, plain `node`**. See [`mcp/README.md`](mcp/README.md) for Phase 2.
+
+## Develop
+
+```sh
+cd mcp
+bun install          # dev only — runtime needs nothing (bundle is self-contained)
+bun test             # linter unit tests
+bun run build        # rebuild dist/server.js
+bun run scripts/smoke.ts   # end-to-end MCP smoke test under plain node
+```
+
+When you change pretext knowledge, **edit `knowledge/` once** — skills and the MCP both read it (see [`AGENTS.md`](AGENTS.md)).
+
+## Credits & license
+
+Built on [`@chenglou/pretext`](https://github.com/chenglou/pretext) by Cheng Lou (MIT). The vendored reference snapshot and its provenance are in [`reference/`](reference/PROVENANCE.md). This toolkit is MIT-licensed.
