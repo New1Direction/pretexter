@@ -1,0 +1,90 @@
+[
+  {
+    "id": "rerun-prepare-on-resize",
+    "title": "Rerunning prepare() on resize instead of only layout()",
+    "detect": "A call to `prepare(` or `prepareWithSegments(` appearing inside a resize handler, a scroll handler, a render/draw function, or a `useEffect`/`useMemo`/`useLayoutEffect` whose dependency array includes a width/size/containerWidth value. Also flag any `prepare(`/`prepareWithSegments(` call where one of its arguments is the same variable later passed as the `maxWidth` argument to `layout(`/`layoutWithLines(`.",
+    "why": "prepare() does the expensive one-time work: normalize whitespace, segment the text, apply glue rules, and measure every segment via canvas. Reusing it per resize throws away that precomputation and reintroduces canvas measurement on the hot path, defeating the entire two-phase design. The prepared handle is width-independent, so the recompute produces identical segment data.",
+    "fix": "Call prepare()/prepareWithSegments() once when the text and its font/options first appear (cold path). On resize, rerun only layout()/layoutWithLines()/walkLineRanges() with the new maxWidth and the same prepared handle. Re-prepare only when the text string, font, or prepare()-time options actually change.",
+    "refs": "README 'API' section ('Do not rerun prepare() ... on resize, only rerun layout()'); AGENTS.md 'layout() is the resize hot path' note"
+  },
+  {
+    "id": "system-ui-unsafe",
+    "title": "Using 'system-ui' in the font string",
+    "detect": "The `font` string argument passed to `prepare(`/`prepareWithSegments(`, or any `font` field inside a `prepareRichInline([...])` item, contains the token `system-ui` (case-insensitive substring match, e.g. /\\bsystem-ui\\b/i).",
+    "why": "On macOS the canvas font engine and the DOM can resolve 'system-ui' to different optical variants, so the widths prepare() measures via canvas no longer match what the browser actually paints. layout() height/line-count predictions then drift from the rendered result.",
+    "fix": "Pass a concrete named font family that matches your CSS, e.g. '16px Inter' or '500 17px \"Helvetica Neue\"'. Keep that exact family in sync with the CSS that styles the same text.",
+    "refs": "README 'Caveats' ('system-ui is unsafe for layout() accuracy on macOS. Use a named font.'); AGENTS.md 'system-ui is unsafe for accuracy' note"
+  },
+  {
+    "id": "font-not-synced-to-css",
+    "title": "Font string out of sync with the consuming CSS",
+    "detect": "The `font` string literal/variable passed to `prepare(`/`prepareWithSegments(`/`prepareRichInline` item does not match the font of the element that renders the measured text: differing font-size, font-family, or font-weight between the canvas `font` shorthand and the CSS `font`/`font-size`/`font-family`/`font-weight` declarations for that element. Heuristic: a hardcoded font literal (e.g. '16px Inter') that differs from the CSS rule applied to the rendered node, or a font value sourced from a different constant than the one driving the styles.",
+    "why": "prepare() measures segment widths with the exact canvas `font` shorthand you give it. If the rendered text uses a different size/family/weight, the cached widths are wrong, so layout() returns a height/line count that does not match what the browser paints.",
+    "fix": "Drive both the canvas `font` shorthand and the CSS from a single source of truth. The shorthand is the same string you would assign to `myCanvasContext.font`, e.g. '16px Inter' or '500 17px Inter'; ensure font-size, family, and weight all agree with the element's computed style.",
+    "refs": "README 'API Glossary' prepare() note ('Make sure font and letterSpacing are synced with your CSS'); README intro on using the browser font engine as ground truth"
+  },
+  {
+    "id": "lineheight-not-synced",
+    "title": "lineHeight argument out of sync with CSS line-height",
+    "detect": "The third argument to `layout(`/`layoutWithLines(` (the `lineHeight` number) does not equal the resolved CSS `line-height` (in px) of the element rendering the text. Heuristics: a magic-number lineHeight literal that differs from the CSS line-height; a unitless CSS line-height (e.g. `line-height: 1.5`) not multiplied by font-size before being passed; or lineHeight derived from a different font-size than the one in the `font` string.",
+    "why": "Pretext computes height as lineCount * lineHeight. lineHeight is a pure layout-time multiplier and is never measured for you. A mismatched value yields a height that disagrees with the rendered block even when the line count is correct.",
+    "fix": "Pass lineHeight in CSS px, resolved to match the element's computed `line-height`. For a unitless CSS line-height, multiply by the font-size first. Keep it synced with the same CSS that styles the measured text. Note lineHeight is supplied only at layout() time, never to prepare().",
+    "refs": "README 'API Glossary' layout() note ('Make sure lineHeight is synced with your css line-height'); README 'Notes' ('lineHeight stays a layout-time input'); AGENTS.md 'layout() / layoutWithLines() take explicit lineHeight'"
+  },
+  {
+    "id": "letterspacing-not-synced",
+    "title": "letterSpacing not synced (or supplied at the wrong call)",
+    "detect": "Either: (a) the rendered element has a CSS `letter-spacing` declaration but no `letterSpacing` is passed in the options object to `prepare(`/`prepareWithSegments(`/`prepareRichInline` item; or (b) a `letterSpacing` value is passed whose number differs from the CSS `letter-spacing` px value; or (c) `letterSpacing` is mistakenly handed to `layout(`/`layoutWithLines(` (which take no options object) instead of to prepare().",
+    "why": "letterSpacing affects horizontal advance, which is measured at prepare() time. If CSS adds letter-spacing the engine was not told about (or the numbers disagree), segment widths are off and layout() mispredicts line breaks and height. layout() cannot fix it because it does no horizontal work.",
+    "fix": "Pass `{ letterSpacing: n }` (n as a CSS px value) in the options object to prepare()/prepareWithSegments() (or per-item in prepareRichInline) so it matches the element's CSS `letter-spacing`. Never pass spacing to layout().",
+    "refs": "README 'API' ('{ letterSpacing: n } to match CSS letter-spacing'); README 'API Glossary' prepare() note; README 'Caveats' ('letter-spacing as a numeric pixel value passed to prepare()')"
+  },
+  {
+    "id": "missing-intl-segmenter",
+    "title": "No Intl.Segmenter / Canvas 2D feature guard for unsupported runtimes",
+    "detect": "The module imports from '@chenglou/pretext' or '@chenglou/pretext/rich-inline' and calls prepare()/prepareWithSegments()/prepareRichInline(), but the codebase contains no feature guard for `Intl.Segmenter` (e.g. `typeof Intl.Segmenter === 'undefined'` / `'Segmenter' in Intl`) nor for Canvas 2D `measureText` before that call path runs, especially in code that may execute in SSR/Node or older runtimes.",
+    "why": "The runtime requires Intl.Segmenter and Canvas 2D text measurement. On a runtime lacking Intl.Segmenter (or without a 2D canvas), prepare() cannot run and will throw, breaking the page instead of degrading gracefully.",
+    "fix": "Before invoking prepare()/prepareWithSegments()/prepareRichInline(), guard for support (e.g. `typeof Intl !== 'undefined' && typeof Intl.Segmenter !== 'undefined'` and a usable Canvas 2D context). On unsupported runtimes fall back to your own measurement or skip the precompute. Do not run prepare() during SSR where these APIs are absent.",
+    "refs": "README 'Caveats' ('Runtime requires Intl.Segmenter and Canvas 2D text measurement. Browsers or runtimes without Intl.Segmenter are currently unsupported.')"
+  },
+  {
+    "id": "empty-string-height-clamp",
+    "title": "Not clamping empty-string height to one line",
+    "detect": "A `layout(` result's `height` (or `lineCount`) is used directly for element/box sizing without a `Math.max(1, lineCount)` (or equivalent `height || lineHeight`) clamp, in a code path where the measured text can be the empty string ''. Heuristic: text fed to prepare() comes from a possibly-empty source (input value, optional field) and the returned height is assigned to a layout dimension with no zero-height guard.",
+    "why": "layout() with an empty string returns { lineCount: 0, height: 0 }. Browsers still size an empty block to one line-height, so using the raw 0 collapses the element and causes a visual mismatch / layout shift versus what the DOM renders.",
+    "fix": "When you need browser-like empty-block sizing, clamp: `Math.max(1, lineCount) * lineHeight`. Apply this anywhere an empty measured string can reach the sizing path.",
+    "refs": "README 'Notes' ('layout() with an empty string returns { lineCount: 0, height: 0 } ... clamp with Math.max(1, lineCount) * lineHeight if you need that behavior')"
+  },
+  {
+    "id": "prepare-vs-preparewithsegments-misuse",
+    "title": "Mixing up prepare() and prepareWithSegments()",
+    "detect": "Either: (a) a handle from `prepare(` is passed to a manual-layout API that needs segments — `layoutWithLines(`, `walkLineRanges(`, `measureLineStats(`, `measureNaturalWidth(`, `layoutNextLine(`, `layoutNextLineRange(`, `materializeLineRange(`; or (b) `prepareWithSegments(` is used but its result is only ever passed to `layout(` (the height-only fast path), paying for segment data that is never consumed.",
+    "why": "prepare() returns the opaque fast-path handle (PreparedText) for height/line-count only; it does not carry the segment arrays the range/cursor/line-materialization APIs read. Feeding it to those APIs is a type/semantic error. Conversely, using prepareWithSegments() purely for layout() builds and retains the richer structure (segments, bidi metadata) for no benefit.",
+    "fix": "Use prepare() when you only need { height, lineCount } via layout(). Use prepareWithSegments() when you need lines, ranges, cursors, stats, natural width, or materialized text. Pick the handle that matches the APIs you actually call.",
+    "refs": "README 'API' use-case 1 vs use-case 2; README 'Notes' ('PreparedText is the opaque fast-path handle. PreparedTextWithSegments is the richer manual-layout handle'); AGENTS.md 'prepare() should stay the opaque fast-path handle ... flow through prepareWithSegments()'"
+  },
+  {
+    "id": "materialize-in-hot-loop",
+    "title": "Materializing line text inside a measurement/probe hot loop",
+    "detect": "A call to `materializeLineRange(`, `materializeRichInlineLineRange(`, `layoutNextLine(` (text-building), or `layoutWithLines(` inside a loop whose purpose is measurement only — e.g. a binary search over candidate widths, a shrinkwrap/`walkLineRanges(` callback, a virtualization/occlusion pass — where the produced `.text`/`.lines[].text`/`.fragments[].text` strings are never rendered.",
+    "why": "Materializing builds line/fragment text strings (allocations and string work). Doing it inside speculative width probing or aggregate stats loops wastes work the non-materializing range APIs were designed to avoid, hurting the hot path.",
+    "fix": "Probe with the non-materializing APIs — walkLineRanges()/measureLineStats()/layoutNextLineRange() (or walkRichInlineLineRanges()/measureRichInlineStats()/layoutNextRichInlineLineRange()) — to pick a width/line count, then call layoutWithLines() once at the chosen width, or materializeLineRange()/materializeRichInlineLineRange() only on the lines you will actually render.",
+    "refs": "README 'API' use-case 2 ('binary search a nice width ... then call layoutWithLines once'; 'turns that one range back into a full line'); AGENTS.md 'rich public surface is intentionally split between stats/range helpers ... and text-materializing helpers'"
+  },
+  {
+    "id": "variable-font-axis-not-in-font-string",
+    "title": "Variable-font axis not reflected in the canvas font string",
+    "detect": "The rendered text uses CSS variable-font controls outside the canvas `font` shorthand — `font-variation-settings`, standalone `font-optical-sizing`, or `font-feature-settings` — that change advance width, while the `font` string passed to prepare()/prepareWithSegments()/prepareRichInline only carries the canvas shorthand (size/weight/family) and omits that axis. Heuristic: presence of these CSS properties on the measured element with no corresponding effect encoded in the canvas font string (e.g. weight).",
+    "why": "Pretext models only the canvas `font` shorthand. CSS text features like font-optical-sizing, font-feature-settings, and standalone font-variation-settings are not modeled separately, so a width-changing variable-font axis the canvas font string cannot express will not be reflected in measured widths, and layout() will mispredict.",
+    "fix": "Express the active axis through the canvas font string where possible — e.g. encode weight in the shorthand ('500 17px Inter') so it is reflected in measurement. Variable-font axes only help when the active axis appears in the canvas font string. Avoid relying on axes the shorthand cannot represent for measured text.",
+    "refs": "README 'Caveats' ('CSS text features outside the canvas font shorthand ... are not modeled separately. Variable-font axes only help when the active axis is reflected in the canvas font string, for example via weight.')"
+  },
+  {
+    "id": "prepare-does-horizontal-only",
+    "title": "Expecting prepare() to handle vertical/line-height work",
+    "detect": "A `lineHeight`, `line-height`, vertical-spacing, or block-height value is passed into the options object of `prepare(`/`prepareWithSegments(`, or the codebase assumes the prepared handle already encodes height (e.g. reading a height off the prepared result, or caching prepared handles keyed by lineHeight) instead of supplying lineHeight at layout() time.",
+    "why": "prepare() and prepareWithSegments() do horizontal-only work (segmentation + width measurement). They have no lineHeight option and produce no vertical sizing. Treating them as if they encode height leads to wrong assumptions; lineHeight only enters at layout()/layoutWithLines().",
+    "fix": "Keep prepare() horizontal-only and width-independent. Supply lineHeight as the layout-time input to layout()/layoutWithLines(). Cache prepared handles by (text, font, prepare-options) — never by lineHeight or width — and pass lineHeight/maxWidth fresh on each layout() call.",
+    "refs": "README 'Notes' ('prepare() and prepareWithSegments() do horizontal-only work. lineHeight stays a layout-time input.'); AGENTS.md 'prepare() / prepareWithSegments() do horizontal-only work'"
+  }
+]

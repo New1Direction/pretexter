@@ -1,0 +1,30 @@
+{
+  "name": "pretexter",
+  "displayName": "Pretexter — pretext typography mastery",
+  "version": "0.1.0",
+  "description": "Makes agents experts at @chenglou/pretext: skills, commands, workflows, a curated offline reference, and a bundled MCP server for stunning, technically-correct text measurement & layout.",
+  "author": {
+    "name": "New1Direction",
+    "email": "285551516+New1Direction@users.noreply.github.com"
+  },
+  "license": "MIT",
+  "keywords": [
+    "pretext",
+    "typography",
+    "text-layout",
+    "text-measurement",
+    "line-breaking",
+    "canvas",
+    "svg",
+    "unicode"
+  ],
+  "mcpServers": {
+    "pretext": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/dist/server.js"],
+      "env": {
+        "PRETEXT_KNOWLEDGE_DIR": "${CLAUDE_PLUGIN_ROOT}/knowledge"
+      }
+    }
+  }
+}
