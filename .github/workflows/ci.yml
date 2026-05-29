@@ -1,0 +1,58 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Repo consistency check (no invented APIs, links, pitfalls, hub routes)
+        run: node scripts/check.mjs
+
+      - name: Pure lib unit tests
+        run: bun test lib/
+
+      - name: MCP install + lint/disabled tests + type-check
+        working-directory: mcp
+        run: |
+          bun install
+          bun test
+          bunx tsc --noEmit
+
+      - name: Build the MCP server bundle
+        working-directory: mcp
+        run: bun run build
+
+      - name: MCP end-to-end smoke (Phase 1, no browser)
+        working-directory: mcp
+        run: bun run scripts/smoke.ts
+
+  # Phase-2 browser tests are intentionally separate: they need Chromium and are gated
+  # by PRETEXT_ENABLE_LAYOUT. Run them on demand rather than on every push.
+  phase2:
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install + Chromium
+        working-directory: mcp
+        run: |
+          bun install
+          bunx playwright install --with-deps chromium
+      - name: Phase-2 tests (real Chromium)
+        working-directory: mcp
+        env:
+          PRETEXT_ENABLE_LAYOUT: '1'
+        run: bun test src/phase2-tools.test.ts src/layout-run.test.ts
