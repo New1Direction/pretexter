@@ -9,128 +9,218 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..820&family=Inter:wght@400;500;700&family=Space+Mono&display=swap" rel="stylesheet" />
 <style>
-  :root{ --paper:#f4efe3; --ink:#1b1813; --ink-2:#46402f; --ink-3:#6f6450; --accent:#c8371c; --rule:#cdc2a6;
+  :root{ --paper:#f4efe3; --paper-2:#ece4d2; --ink:#1b1813; --ink-2:#46402f; --ink-3:#6f6450; --accent:#c8371c; --accent-deep:#9c2a13; --rule:#cdc2a6;
     --inter:'Inter',system-ui,sans-serif; --display:'Fraunces',Georgia,serif; --mono:'Space Mono',monospace; }
   *{box-sizing:border-box}
-  body{margin:0; background:var(--paper); color:var(--ink); font-family:var(--inter); line-height:1.5; padding:clamp(28px,5vw,72px); max-width:1000px; margin:0 auto}
-  h1{font-family:var(--display); font-weight:800; font-size:clamp(2.4rem,7vw,4rem); letter-spacing:-.03em; line-height:.95; margin:0}
+  body{margin:0; background:var(--paper); color:var(--ink); font-family:var(--inter); line-height:1.5}
+  .wrap{max-width:1040px; margin:0 auto; padding:clamp(24px,5vw,64px)}
+  h1{font-family:var(--display); font-weight:800; font-size:clamp(2.2rem,6vw,3.6rem); letter-spacing:-.03em; line-height:.95; margin:0}
   .sub{color:var(--ink-2); max-width:60ch; margin:.6em 0 0}
   .live{font-family:var(--mono); font-size:.7rem; letter-spacing:.2em; text-transform:uppercase; color:var(--accent); display:inline-flex; align-items:center; gap:.5em}
   .live::before{content:""; width:8px; height:8px; border-radius:50%; background:var(--accent)}
-  section{margin-top:clamp(34px,5vw,60px); border-top:1px solid var(--rule); padding-top:clamp(20px,3vw,34px)}
-  h2{font-family:var(--display); font-weight:620; font-size:1.5rem; letter-spacing:-.02em; margin:0 0 .2em}
-  .note{font-family:var(--mono); font-size:.72rem; color:var(--ink-3); margin:.2em 0 1.2em}
-  .cap{font-family:var(--mono); font-size:.7rem; color:var(--accent); margin-top:.6em}
 
-  /* chat bubbles — width is shrink-wrapped by pretext */
-  .thread{display:flex; flex-direction:column; gap:.6em; align-items:flex-start}
-  .bubble{background:#fff; border:1px solid var(--rule); border-radius:14px 14px 14px 4px; padding:10px 14px; font-size:15px; line-height:20px; font-family:var(--inter); box-shadow:2px 3px 0 rgba(0,0,0,.04)}
+  /* sticky toggle */
+  .bar{position:sticky; top:0; z-index:10; background:rgba(244,239,227,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--rule); padding:12px 0; margin-top:clamp(20px,3vw,30px)}
+  .bar-in{max-width:1040px; margin:0 auto; padding:0 clamp(24px,5vw,64px); display:flex; align-items:center; gap:18px; flex-wrap:wrap}
+  .seg{display:inline-flex; border:2px solid var(--ink); border-radius:999px; overflow:hidden; font-family:var(--mono); font-size:.78rem; font-weight:700; letter-spacing:.04em}
+  .seg button{appearance:none; border:0; background:transparent; color:var(--ink); padding:.7em 1.3em; cursor:pointer; text-transform:uppercase; transition:background .2s, color .2s}
+  .seg button[aria-pressed="true"]{background:var(--ink); color:var(--paper)}
+  .seg button.on-accent[aria-pressed="true"]{background:var(--accent); color:#fff}
+  .seg button:focus-visible{outline:2px solid var(--accent-deep); outline-offset:2px}
+  .mode-label{font-family:var(--mono); font-size:.74rem; color:var(--ink-3)}
+  .mode-label b{color:var(--accent-deep)}
+
+  section{margin-top:clamp(34px,5vw,56px); border-top:1px solid var(--rule); padding-top:clamp(18px,3vw,30px)}
+  .ex-n{font-family:var(--mono); font-size:.72rem; letter-spacing:.16em; color:var(--accent-deep)}
+  h2{font-family:var(--display); font-weight:620; font-size:1.5rem; letter-spacing:-.02em; margin:.2em 0 .15em}
+  .note{font-family:var(--mono); font-size:.72rem; color:var(--ink-3); margin:.1em 0 1.1em}
+  .cap{font-family:var(--mono); font-size:.72rem; margin-top:.7em}
+  .cap.with{color:var(--accent-deep)} .cap.without{color:var(--ink-3)}
+
+  .thread{display:flex; flex-direction:column; gap:.55em; align-items:flex-start}
+  .bubble{background:#fff; border:1px solid var(--rule); border-radius:14px 14px 14px 4px; padding:10px 14px; font-size:15px; line-height:20px; box-shadow:2px 3px 0 rgba(0,0,0,.04)}
   .bubble.me{align-self:flex-end; background:var(--ink); color:var(--paper); border-radius:14px 14px 4px 14px}
+  .ghost{outline:2px dashed var(--rule); outline-offset:-1px}
 
-  /* balanced headline comparison */
-  .cols{display:grid; grid-template-columns:1fr 1fr; gap:24px}
-  @media(max-width:640px){ .cols{grid-template-columns:1fr} }
-  .head-demo{font-family:var(--display); font-weight:700; font-size:26px; line-height:32px; letter-spacing:-.01em; color:var(--ink); background:#fff; border:1px solid var(--rule); padding:16px; border-radius:10px}
-  .tag{font-family:var(--mono); font-size:.66rem; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-3); margin-bottom:.5em}
+  .head-demo{font-family:var(--display); font-weight:700; font-size:26px; line-height:32px; letter-spacing:-.01em; background:#fff; border:1px solid var(--rule); padding:16px; border-radius:10px; display:inline-block}
+  .btn-label{display:inline-block; background:var(--ink); color:var(--paper); border-radius:10px; padding:12px 0; width:200px; text-align:center; font-weight:600; white-space:nowrap; overflow:hidden}
   canvas{border:1px solid var(--rule); border-radius:10px; background:#fff; max-width:100%}
-  #status{font-family:var(--mono); font-size:.75rem; color:var(--ink-3); margin-top:8px}
+  .clampbox{max-width:440px; font-size:15px; line-height:21px; background:#fff; border:1px solid var(--rule); border-radius:10px; padding:14px}
+  .clampbox .body.clamped{display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden}
+  .more{margin-top:.5em; font-family:var(--mono); font-size:.72rem; color:var(--accent-deep); cursor:pointer}
+  .cards{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+  @media(max-width:640px){ .cards{grid-template-columns:1fr} }
+  .tcard{background:#fff; border:1px solid var(--rule); border-radius:10px; padding:12px; font-size:13px; line-height:18px; overflow:hidden}
+  #status{font-family:var(--mono); font-size:.75rem; color:var(--ink-3); margin-top:10px}
 </style>
 </head>
 <body>
-  <p class="live">live · running @chenglou/pretext in your browser</p>
-  <h1>Pretexter showcase</h1>
-  <p class="sub">Every block below is laid out by the <b>real</b> toolkit (pretext + the pure <code>lib/</code> kit) — no hardcoded sizes. Open the console to see the numbers it computed.</p>
-  <p id="status">⏳ loading fonts &amp; engine…</p>
+  <div class="wrap">
+    <p class="live">live · running @chenglou/pretext + the lib kit in your browser</p>
+    <h1>With pretext, or without?</h1>
+    <p class="sub">Six things text has to do on the web. Flip the switch to see the <b>naive browser default</b> vs what the <b>pretext toolkit</b> computes — every result below is live, no hardcoded sizes.</p>
+  </div>
 
-  <section id="s-bubbles">
-    <h2>1 · Shrink-wrapped chat bubbles</h2>
-    <p class="note">each bubble's width = ceil(measureLineStats(text, maxWidth).maxLineWidth) + padding → hugs its text on every line</p>
-    <div class="thread" id="thread"></div>
-  </section>
-
-  <section id="s-balance">
-    <h2>2 · Balanced headline</h2>
-    <p class="note">balanceWidth() binary-searches the narrowest width keeping the same line count → an even rag, no runt last line</p>
-    <div class="cols">
-      <div><div class="tag">Greedy (default wrap)</div><div class="head-demo" id="head-greedy"></div></div>
-      <div><div class="tag">Balanced (pretext)</div><div class="head-demo" id="head-balanced"></div></div>
+  <div class="bar">
+    <div class="bar-in">
+      <div class="seg" role="group" aria-label="Mode">
+        <button id="m-without" aria-pressed="false">Without pretext</button>
+        <button id="m-with" class="on-accent" aria-pressed="true">With pretext ✓</button>
+      </div>
+      <span class="mode-label" id="modeLabel"></span>
     </div>
-  </section>
+  </div>
 
-  <section id="s-canvas">
-    <h2>3 · Centered paragraph on &lt;canvas&gt;</h2>
-    <p class="note">layoutBox({align:{h:'center',v:'middle'}}) → positioned runs → renderRunsToCanvas (no DOM text)</p>
-    <canvas id="cv" width="640" height="320"></canvas>
-    <div class="cap" id="cv-cap"></div>
-  </section>
+  <div class="wrap">
+    <p id="status">⏳ loading fonts &amp; engine…</p>
+
+    <section><span class="ex-n">01</span><h2>Shrink-wrapped chat bubbles</h2><p class="note" id="n1"></p><div class="thread" id="thread"></div><div class="cap" id="c1"></div></section>
+    <section><span class="ex-n">02</span><h2>Balanced headline</h2><p class="note" id="n2"></p><div id="headwrap"></div><div class="cap" id="c2"></div></section>
+    <section><span class="ex-n">03</span><h2>A label that always fits its button</h2><p class="note" id="n3"></p><div id="labelwrap"></div><div class="cap" id="c3"></div></section>
+    <section><span class="ex-n">04</span><h2>Centered paragraph on &lt;canvas&gt;</h2><p class="note" id="n4"></p><canvas id="cv" width="640" height="280"></canvas><div class="cap" id="c4"></div></section>
+    <section><span class="ex-n">05</span><h2>Truncation that knows how much it hid</h2><p class="note" id="n5"></p><div id="clampwrap"></div><div class="cap" id="c5"></div></section>
+    <section><span class="ex-n">06</span><h2>Cards sized to their text</h2><p class="note" id="n6"></p><div class="cards" id="cards"></div><div class="cap" id="c6"></div></section>
+  </div>
 
 <script src="../mcp/dist/pretext-browser.js"></script>
 <script>
+const $ = (id)=>document.getElementById(id);
+let P = null, mode = 'with';
+
+const MSGS = [
+  {t:'Hi!', me:false},
+  {t:'Sounds good — see you at 6.', me:true},
+  {t:'This one is long enough that it wraps onto a few lines, and the bubble still hugs the widest line exactly.', me:false},
+];
+const HEAD = 'Typography that reads as considered, not merely wrapped';
+const LABEL = 'Save changes & continue';
+const CANVAS_TXT = 'Measure a lot. Render once. Centered perfectly inside this box — horizontally and vertically.';
+const LONG = 'Pretext measures text without ever touching the DOM, so you know the height, the line count, and exactly where each line breaks before the browser paints a single pixel. That makes truncation honest: you can tell the reader precisely how much more there is.';
+const CARDTXT = ['A short note.','A medium card with a sentence or two of body text that needs a bit more room than the short one.','Tiny.','This card holds the most text of the set — several lines worth — so a fixed height would clip it or leave the others gaping.'];
+
+function setMode(m){
+  mode = m;
+  $('m-with').setAttribute('aria-pressed', m==='with');
+  $('m-without').setAttribute('aria-pressed', m==='without');
+  $('modeLabel').innerHTML = m==='with' ? 'Showing <b>pretext</b> — measured, fitted, balanced.' : 'Showing the <b>naive default</b> — no measurement.';
+  render();
+}
+
+function render(){
+  if(!P) return;
+  const withP = mode==='with';
+  const results = { mode };
+
+  // 01 — bubbles
+  const FONT='15px Inter', PAD=14, MAXW=320;
+  $('n1').textContent = withP ? 'width = ceil(measureLineStats(text).maxLineWidth) + padding → hugs the text'
+                              : 'no measurement → every bubble stretched to the 320px max width';
+  const thread=$('thread'); thread.innerHTML='';
+  results.bubbles=[];
+  for(const m of MSGS){
+    const prepared=P.prepareWithSegments(m.t, FONT);
+    const stats=P.measureLineStats(prepared, MAXW-PAD*2);
+    const snug=Math.ceil(stats.maxLineWidth)+PAD*2;
+    const el=document.createElement('div');
+    el.className='bubble'+(m.me?' me':'')+(withP?'':' ghost');
+    el.textContent=m.t;
+    el.style.width=(withP?snug:MAXW)+'px';
+    thread.appendChild(el);
+    results.bubbles.push({snug, shown: withP?snug:MAXW});
+  }
+  $('c1').className='cap '+(withP?'with':'without');
+  $('c1').textContent= withP ? `snug → ${results.bubbles.map(b=>b.snug+'px').join(' · ')}` : `all 320px — wasted space on short messages`;
+
+  // 02 — balanced headline
+  const HFONT='700 26px Fraunces', HMAX=360;
+  const hp=P.prepareWithSegments(HEAD,HFONT);
+  const bal=Math.ceil(P.balanceWidth((w)=>P.measureLineStats(hp,w).lineCount, HMAX));
+  $('n2').textContent= withP ? 'balanceWidth() finds the narrowest width keeping the same line count → even rag'
+                             : 'greedy wrap at full width → a long line then a runt last line';
+  $('headwrap').innerHTML=`<div class="head-demo" style="max-width:${withP?bal:HMAX}px">${HEAD}</div>`;
+  const lines=P.measureLineStats(hp, withP?bal:HMAX).lineCount;
+  $('c2').className='cap '+(withP?'with':'without');
+  $('c2').textContent= withP ? `balanced to ${bal}px (was ${HMAX}px), ${lines} even lines` : `${HMAX}px wide, ${lines} lines, ragged last line`;
+  results.balance={greedy:HMAX, balanced:bal};
+
+  // 03 — fit-to-box label
+  const LW=200, LPAD=24;
+  let size=22;
+  if(withP){
+    size=P.fitFontSize((s)=>{ const p=P.prepareWithSegments(LABEL, `600 ${s}px Inter`); return P.measureLineStats(p, LW-LPAD).lineCount===1 && P.measureNaturalWidth(p) <= LW-LPAD; }, {min:9, max:22});
+  }
+  $('n3').textContent= withP ? 'fitFontSize() shrinks the type until the label fits on one line inside the button'
+                             : 'fixed 22px → the label is too wide and gets clipped';
+  $('labelwrap').innerHTML=`<span class="btn-label" style="font-size:${size}px; text-overflow:ellipsis">${LABEL}</span>`;
+  $('c3').className='cap '+(withP?'with':'without');
+  $('c3').textContent= withP ? `fits at ${size}px (one line, no clip)` : `clipped at 22px`;
+  results.fit={size};
+
+  // 04 — centered canvas
+  const cv=$('cv'), ctx=cv.getContext('2d'), dpr=window.devicePixelRatio||1, CW=640, CH=280, CFONT='500 22px Inter', LH=30;
+  cv.width=CW*dpr; cv.height=CH*dpr; cv.style.width=CW+'px'; cv.style.height=CH+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,CW,CH);
+  ctx.fillStyle='#1b1813'; ctx.font=CFONT;
+  if(withP){
+    const layout=P.layoutBox({text:CANVAS_TXT, font:CFONT, width:CW-80, height:CH, lineHeight:LH, align:{h:'center',v:'middle'}});
+    ctx.save(); ctx.translate(40,0); P.renderRunsToCanvas(ctx, layout, {font:CFONT, fill:'#1b1813'}); ctx.restore();
+    results.canvas={lineCount:layout.lineCount, runs:layout.runs.length};
+    $('c4').textContent=`layoutBox center+middle → ${layout.lineCount} lines, perfectly centered`;
+  }else{
+    // naive: one fillText, no wrap, no centering — it runs off the edge
+    ctx.textBaseline='alphabetic';
+    ctx.fillText(CANVAS_TXT, 12, 40);
+    results.canvas={naive:true};
+    $('c4').textContent=`naive fillText → no wrapping, no centering, text runs off the canvas`;
+  }
+  $('n4').textContent= withP ? 'layoutBox + renderRunsToCanvas → wrapped and centered, h & v, in one call'
+                             : 'plain ctx.fillText → you get no wrapping and no alignment';
+  $('c4').className='cap '+(withP?'with':'without');
+
+  // 05 — line-clamp with a real count
+  const cw=Math.min(440, document.querySelector('.wrap').clientWidth-32);
+  const cp=P.prepareWithSegments(LONG, '15px Inter');
+  const total=P.measureLineStats(cp, cw-28).lineCount; // -padding
+  $('n5').textContent= withP ? 'pretext knows the total line count → "show N more lines", exact'
+                             : '-webkit-line-clamp cuts at 3 lines but a generic "…" hides how much is left';
+  const more= withP ? `Show ${Math.max(0,total-3)} more lines ↓` : 'Read more…';
+  $('clampwrap').innerHTML=`<div class="clampbox" style="max-width:${cw}px"><div class="body clamped">${LONG}</div><div class="more">${more}</div></div>`;
+  $('c5').className='cap '+(withP?'with':'without');
+  $('c5').textContent= withP ? `${total} lines total, 3 shown → ${total-3} hidden (computed)` : `unknown how many lines were hidden`;
+  results.clamp={total, hidden:total-3};
+
+  // 06 — cards sized to text
+  $('n6').textContent= withP ? 'each card height = layout().height for its text → nothing clipped, nothing gaping'
+                             : 'a fixed 64px height → long cards clip, short cards waste space';
+  const cards=$('cards'); cards.innerHTML='';
+  const CCW=Math.floor((Math.min(1040, document.querySelector('.wrap').clientWidth)-2*Math.max(24, document.querySelector('.wrap').clientWidth*0.05)-20)/3);
+  results.cards=[];
+  for(const t of CARDTXT){
+    const p=P.prepare(t, '13px Inter');
+    const h=Math.max(1, P.layout(p, CCW-24, 18).lineCount)*18 + 24; // +padding
+    const el=document.createElement('div');
+    el.className='tcard'; el.textContent=t;
+    el.style.height=(withP? h : 64)+'px';
+    cards.appendChild(el);
+    results.cards.push({measured:Math.round(h), shown: withP?Math.round(h):64});
+  }
+  $('c6').className='cap '+(withP?'with':'without');
+  $('c6').textContent= withP ? `measured heights → ${results.cards.map(c=>c.measured+'px').join(' · ')}` : `all 64px — the long card is clipped`;
+
+  window.__demo=results;
+}
+
 (async function(){
-  const status = document.getElementById('status');
   try{
     await document.fonts.ready;
-    const P = window.pretext;
+    P=window.pretext;
     if(!P) throw new Error('pretext kit not loaded');
-    const results = {};
-
-    // 1 — shrink-wrapped bubbles
-    const FONT = '15px Inter';
-    const PAD = 14, MAXW = 320;
-    const msgs = [
-      {t:'Hi!', me:false},
-      {t:'Sounds good — see you at 6.', me:true},
-      {t:'This one is long enough that it has to wrap onto a couple of lines, and the bubble still hugs the widest line exactly.', me:false},
-    ];
-    const thread = document.getElementById('thread');
-    results.bubbles = [];
-    for(const m of msgs){
-      const prepared = P.prepareWithSegments(m.t, FONT);
-      const stats = P.measureLineStats(prepared, MAXW - PAD*2);
-      const w = Math.ceil(stats.maxLineWidth) + PAD*2;
-      const el = document.createElement('div');
-      el.className = 'bubble' + (m.me?' me':'');
-      el.textContent = m.t;
-      el.style.width = w + 'px';
-      thread.appendChild(el);
-      results.bubbles.push({ text:m.t.slice(0,24), contentWidth: Math.round(stats.maxLineWidth), bubbleWidth: w, lines: stats.lineCount });
-    }
-
-    // 2 — balanced headline
-    const HEAD = 'Typography that reads as considered, not merely wrapped';
-    const HFONT = '700 26px Fraunces';
-    const HMAX = 360;
-    const hp = P.prepareWithSegments(HEAD, HFONT);
-    const greedyLines = P.measureLineStats(hp, HMAX).lineCount;
-    const balanced = P.balanceWidth((wq)=>P.measureLineStats(hp, wq).lineCount, HMAX);
-    document.getElementById('head-greedy').textContent = HEAD;
-    document.getElementById('head-greedy').style.maxWidth = HMAX + 'px';
-    document.getElementById('head-balanced').textContent = HEAD;
-    document.getElementById('head-balanced').style.maxWidth = Math.ceil(balanced) + 'px';
-    results.balance = { greedyMaxWidth: HMAX, greedyLines, balancedWidth: Math.ceil(balanced), balancedLines: P.measureLineStats(hp, balanced).lineCount };
-
-    // 3 — centered paragraph on canvas
-    const cv = document.getElementById('cv');
-    const ctx = cv.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
-    const CW = 640, CH = 320, CFONT = '500 22px Inter', LH = 30;
-    cv.width = CW*dpr; cv.height = CH*dpr; cv.style.width = CW+'px'; cv.style.height = CH+'px';
-    ctx.scale(dpr,dpr);
-    ctx.clearRect(0,0,CW,CH);
-    const layout = P.layoutBox({ text:'Measure a lot. Render once. Centered perfectly inside this box — horizontally and vertically — by pretext.', font:CFONT, width:CW-80, height:CH, lineHeight:LH, align:{h:'center', v:'middle'} });
-    ctx.translate(40, 0);
-    P.renderRunsToCanvas(ctx, layout, { font:CFONT, fill:'#1b1813' });
-    document.getElementById('cv-cap').textContent = `${layout.lineCount} lines · block ${Math.round(layout.blockWidth)}×${Math.round(layout.blockHeight)} · centered`;
-    results.canvas = { lineCount: layout.lineCount, blockWidth: Math.round(layout.blockWidth), runs: layout.runs.length };
-
-    window.__demo = results;
-    status.textContent = '✅ rendered live by pretext — ' + results.bubbles.length + ' bubbles, headline balanced ' + results.balance.greedyMaxWidth + 'px→' + results.balance.balancedWidth + 'px, canvas ' + results.canvas.lineCount + ' lines';
-    console.log('[pretexter showcase] computed:', results);
-  }catch(e){
-    status.textContent = '❌ ' + e.message;
-    window.__demo = { error: e.message };
-    console.error(e);
-  }
+    $('m-with').addEventListener('click', ()=>setMode('with'));
+    $('m-without').addEventListener('click', ()=>setMode('without'));
+    setMode('with');
+    $('status').textContent='✅ live — flip the switch above to compare. Computed values are in the captions (and the console).';
+    console.log('[pretexter showcase] ready');
+  }catch(e){ $('status').textContent='❌ '+e.message; window.__demo={error:e.message}; console.error(e); }
 })();
 </script>
 </body>
