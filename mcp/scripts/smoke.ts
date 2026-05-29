@@ -30,8 +30,8 @@ await client.connect(transport)
 
 const tools = await client.listTools()
 const names = tools.tools.map((t) => t.name).sort()
-assert(names.length === 8, `8 tools listed (got ${names.length}: ${names.join(', ')})`)
-for (const t of ['pretext_api_reference', 'pretext_recipe', 'pretext_pitfalls', 'pretext_lint', 'pretext_catalog', 'pretext_layout_run', 'pretext_glyph_metrics', 'pretext_render_preview'])
+assert(names.length === 9, `9 tools listed (got ${names.length}: ${names.join(', ')})`)
+for (const t of ['pretext_api_reference', 'pretext_recipe', 'pretext_pitfalls', 'pretext_lint', 'pretext_catalog', 'pretext_layout_run', 'pretext_glyph_metrics', 'pretext_render_preview', 'pretext_font_fallback'])
   assert(names.includes(t), `tool ${t} present`)
 
 const lintRes: any = await client.callTool({ name: 'pretext_lint', arguments: { code: PLANTED } })
@@ -51,7 +51,7 @@ assert((apiRes.content[0].text as string).includes('layoutWithLines'), 'api_refe
 const enabled = process.env.PRETEXT_ENABLE_LAYOUT === '1'
 const catalog: any = await client.callTool({ name: 'pretext_catalog', arguments: {} })
 const cat = JSON.parse(catalog.content[0].text as string)
-assert(cat.recipes.length === 15, `catalog lists 15 recipes (got ${cat.recipes.length})`)
+assert(cat.recipes.length === 23, `catalog lists 23 recipes (got ${cat.recipes.length})`)
 assert(cat.pitfalls.length === 11, `catalog lists 11 pitfalls (got ${cat.pitfalls.length})`)
 assert(cat.layoutExecution.startsWith(enabled ? 'enabled' : 'disabled'), `layout execution ${enabled ? 'enabled' : 'disabled'}`)
 
@@ -84,7 +84,7 @@ if (enabled) {
 const resources = await client.listResources()
 const uris = resources.resources.map((r) => r.uri)
 assert(uris.includes('pretext://api'), 'resource pretext://api listed')
-assert(uris.filter((u) => u.startsWith('pretext://recipes/')).length === 15, '15 recipe resources listed')
+assert(uris.filter((u) => u.startsWith('pretext://recipes/')).length === 23, '23 recipe resources listed')
 
 const read: any = await client.readResource({ uri: 'pretext://api' })
 assert((read.contents[0].text as string).includes('@chenglou/pretext'), 'pretext://api resource readable')

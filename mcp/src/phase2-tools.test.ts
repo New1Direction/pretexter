@@ -1,6 +1,7 @@
 import { test, expect, describe, afterAll } from 'bun:test'
 import { glyphMetrics } from './glyph-metrics.ts'
 import { renderPreview } from './render-preview.ts'
+import { fontFallback } from './font-fallback-tool.ts'
 import { closeBrowser } from './browser.ts'
 
 const ENABLED = process.env.PRETEXT_ENABLE_LAYOUT === '1'
@@ -23,21 +24,32 @@ describe('pretext_glyph_metrics', () => {
     expect(r.textMetrics.width).toBeGreaterThan(0)
     // 'fi a' = f, i, space, a => 4 graphemes
     expect(r.perGrapheme.length).toBe(4)
-    expect(r.perGrapheme[0].grapheme).toBe('f')
-    expect(r.perGrapheme[0].advance).toBeGreaterThan(0)
+    expect(r.perGrapheme[0]!.grapheme).toBe('f')
+    expect(r.perGrapheme[0]!.advance).toBeGreaterThan(0)
     // cumulative advances are non-decreasing
     for (let i = 1; i < r.perGrapheme.length; i++) {
-      expect(r.perGrapheme[i].cumulative).toBeGreaterThanOrEqual(r.perGrapheme[i - 1].cumulative)
+      expect(r.perGrapheme[i]!.cumulative).toBeGreaterThanOrEqual(r.perGrapheme[i - 1]!.cumulative)
     }
     // DOM Range boxes present
-    expect(r.perGrapheme[0].box).not.toBeNull()
-    expect(r.perGrapheme[0].box!.height).toBeGreaterThan(0)
+    expect(r.perGrapheme[0]!.box).not.toBeNull()
+    expect(r.perGrapheme[0]!.box!.height).toBeGreaterThan(0)
     // Tier 3 not requested
     expect(r.shaping.available).toBe(false)
   })
 })
 
 describe('pretext_render_preview', () => {
+  test.skipIf(!ENABLED)('font_fallback emits metric-override CSS', async () => {
+    const r = await fontFallback({ webFamily: 'Georgia', fallbackFamily: 'Arial' })
+    expect(r.enabled).toBe(true)
+    if (!r.enabled) throw new Error(r.message)
+    expect(r.overrides.css).toContain('ascent-override')
+    expect(r.overrides.css).toContain('size-adjust')
+    expect(r.overrides.ascentOverride).toBeGreaterThan(0)
+    expect(r.overrides.sizeAdjust).toBeGreaterThan(0)
+    expect(r.metrics.web.ascent).toBeGreaterThan(0)
+  })
+
   test.skipIf(!ENABLED)('renders laid-out text to a PNG', async () => {
     const r = await renderPreview({
       text: 'The quick brown fox jumps over the lazy dog repeatedly across a wide ribbon.',

@@ -14739,6 +14739,96 @@ async function renderPreview(input) {
   };
 }
 
+// ../lib/font-fallback.ts
+var pct = (n) => Math.round(n * 1000) / 10;
+function computeFontOverrides(web, fallback, o) {
+  const sizeAdjustRatio = web.avgAdvance / fallback.avgAdvance;
+  const upm = web.unitsPerEm;
+  const ascent = web.ascent / (upm * sizeAdjustRatio) * 100;
+  const descent = Math.abs(web.descent) / (upm * sizeAdjustRatio) * 100;
+  const lineGap = (web.lineGap ?? 0) / (upm * sizeAdjustRatio) * 100;
+  const sizeAdjust = sizeAdjustRatio * 100;
+  const css = `@font-face {
+` + `  font-family: '${o.fallbackFamily}';
+` + `  src: local('${o.localName}');
+` + `  size-adjust: ${pct(sizeAdjust / 100)}%;
+` + `  ascent-override: ${pct(ascent / 100)}%;
+` + `  descent-override: ${pct(descent / 100)}%;
+` + `  line-gap-override: ${pct(lineGap / 100)}%;
+` + `}
+` + `/* then: font-family: '${o.family}', '${o.fallbackFamily}', sans-serif; */`;
+  return {
+    sizeAdjust: pct(sizeAdjustRatio),
+    ascentOverride: pct(ascent / 100),
+    descentOverride: pct(descent / 100),
+    lineGapOverride: pct(lineGap / 100),
+    css
+  };
+}
+
+// src/font-fallback-tool.ts
+async function fontFallback(input) {
+  const reason = await disabledReason();
+  if (reason)
+    return { enabled: false, message: reason };
+  let page;
+  try {
+    page = await getPage();
+  } catch (err) {
+    await closeBrowser();
+    return { enabled: false, message: "Could not launch headless Chromium: " + (err instanceof Error ? err.message : String(err)) };
+  }
+  if (input.fontFaceCss)
+    await page.addStyleTag({ content: input.fontFaceCss });
+  const arg = {
+    webFamily: input.webFamily,
+    webFontUrl: input.webFontUrl ?? null,
+    fallbackFamily: input.fallbackFamily ?? "Arial",
+    sample: input.sample ?? "etaoinshrdlucmfwypvbgkjqxz ETAOINSHRDLU 0123456789"
+  };
+  const measured = await page.evaluate(async (a) => {
+    const w = globalThis;
+    if (a.webFontUrl) {
+      const ff = new w.FontFace(a.webFamily, `url(${a.webFontUrl})`);
+      await ff.load();
+      w.document.fonts.add(ff);
+    }
+    if (w.document.fonts.ready)
+      await w.document.fonts.ready;
+    const metrics = (family) => {
+      const cv = w.OffscreenCanvas ? new w.OffscreenCanvas(8, 8) : w.document.createElement("canvas");
+      const ctx = cv.getContext("2d");
+      ctx.font = `1000px ${family}`;
+      const m = ctx.measureText("Hxbdfgjpqy");
+      ctx.font = `100px ${family}`;
+      const avgAdvance = ctx.measureText(a.sample).width / a.sample.length;
+      return {
+        ascent: m.fontBoundingBoxAscent,
+        descent: m.fontBoundingBoxDescent,
+        lineGap: 0,
+        unitsPerEm: 1000,
+        avgAdvance,
+        available: !!(w.document.fonts.check && w.document.fonts.check(`100px ${family}`))
+      };
+    };
+    return { web: metrics(a.webFamily), fallback: metrics(a.fallbackFamily) };
+  }, arg);
+  const web = measured.web;
+  const fallback = measured.fallback;
+  const overrides = computeFontOverrides(web, fallback, {
+    family: input.webFamily,
+    fallbackFamily: `${input.webFamily} Fallback`,
+    localName: input.localName ?? input.fallbackFamily ?? "Arial"
+  });
+  return {
+    enabled: true,
+    engine: engineLabel(),
+    webAvailable: measured.web.available ?? false,
+    metrics: { web, fallback },
+    overrides
+  };
+}
+
 // src/server.ts
 var recipes = listRecipes();
 var pitfalls = loadPitfalls();
@@ -14860,6 +14950,22 @@ var TOOLS = [
       },
       required: ["text", "font", "width", "lineHeight"]
     }
+  },
+  {
+    name: "pretext_font_fallback",
+    description: "Phase 2 (gated): generate zero-CLS @font-face metric-override CSS. Measures a web font + a local fallback in real " + "Chromium and emits size-adjust + ascent/descent/line-gap-override so the fallback occupies the same box as the web " + "font — eliminating the layout shift when the web font swaps in.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        webFamily: { type: "string", description: "the web font-family to match (loaded via webFontUrl/fontFaceCss, or a system family)" },
+        webFontUrl: { type: "string", description: "optional URL to load the web font under webFamily" },
+        fontFaceCss: { type: "string", description: "optional @font-face CSS to inject instead of webFontUrl" },
+        fallbackFamily: { type: "string", description: "local fallback family, default 'Arial'" },
+        localName: { type: "string" },
+        sample: { type: "string" }
+      },
+      required: ["webFamily"]
+    }
   }
 ];
 var server = new Server({ name: "pretext", version: "0.1.0" }, { capabilities: { tools: {}, resources: {} } });
@@ -14942,6 +15048,12 @@ ${body}${manual}${json}`, false);
       case "pretext_glyph_metrics": {
         const result = await glyphMetrics(args);
         return text(JSON.stringify(result, null, 2));
+      }
+      case "pretext_font_fallback": {
+        const result = await fontFallback(args);
+        if (!result.enabled)
+          return text(result.message);
+        return text(result.overrides.css + "\n\n```json\n" + JSON.stringify({ overrides: result.overrides, metrics: result.metrics, webAvailable: result.webAvailable, engine: result.engine }, null, 2) + "\n```");
       }
       case "pretext_render_preview": {
         const result = await renderPreview(args);

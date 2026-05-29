@@ -31,6 +31,7 @@ import { lint, MANUAL_REVIEW_IDS } from './lint.ts'
 import { layoutRun, layoutRunEnabled, closeLayoutRunner, type LayoutRunInput } from './layout-run.ts'
 import { glyphMetrics, type GlyphMetricsInput } from './glyph-metrics.ts'
 import { renderPreview, type RenderPreviewInput } from './render-preview.ts'
+import { fontFallback, type FontFallbackInput } from './font-fallback-tool.ts'
 
 const recipes = listRecipes()
 const pitfalls = loadPitfalls()
@@ -172,6 +173,25 @@ const TOOLS = [
       required: ['text', 'font', 'width', 'lineHeight'],
     },
   },
+  {
+    name: 'pretext_font_fallback',
+    description:
+      'Phase 2 (gated): generate zero-CLS @font-face metric-override CSS. Measures a web font + a local fallback in real ' +
+      'Chromium and emits size-adjust + ascent/descent/line-gap-override so the fallback occupies the same box as the web ' +
+      'font — eliminating the layout shift when the web font swaps in.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        webFamily: { type: 'string', description: 'the web font-family to match (loaded via webFontUrl/fontFaceCss, or a system family)' },
+        webFontUrl: { type: 'string', description: 'optional URL to load the web font under webFamily' },
+        fontFaceCss: { type: 'string', description: 'optional @font-face CSS to inject instead of webFontUrl' },
+        fallbackFamily: { type: 'string', description: "local fallback family, default 'Arial'" },
+        localName: { type: 'string' },
+        sample: { type: 'string' },
+      },
+      required: ['webFamily'],
+    },
+  },
 ] as const
 
 const server = new Server(
@@ -263,6 +283,16 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       case 'pretext_glyph_metrics': {
         const result = await glyphMetrics(args as unknown as GlyphMetricsInput)
         return text(JSON.stringify(result, null, 2))
+      }
+      case 'pretext_font_fallback': {
+        const result = await fontFallback(args as unknown as FontFallbackInput)
+        if (!result.enabled) return text(result.message)
+        return text(
+          result.overrides.css +
+            '\n\n```json\n' +
+            JSON.stringify({ overrides: result.overrides, metrics: result.metrics, webAvailable: result.webAvailable, engine: result.engine }, null, 2) +
+            '\n```',
+        )
       }
       case 'pretext_render_preview': {
         const result = await renderPreview(args as unknown as RenderPreviewInput)
