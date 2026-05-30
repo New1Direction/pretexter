@@ -6,6 +6,41 @@ Pretexter gives your agents the knowledge and tooling to produce **stunning, smo
 
 > Pretexter is *tooling about* pretext. It does not fork or modify the library. The real pretext source lives, unmodified, in [`reference/`](reference/PROVENANCE.md).
 
+## Why I made this
+
+AI coding agents are wonderful generalists but shallow specialists. They've *heard of* most
+libraries, but they don't *know* them — not the way someone who's actually lived in the docs
+does. They guess at APIs, skip the gotchas, and write code that runs but isn't quite right.
+
+So I picked one small, beautiful, focused library — [`@chenglou/pretext`](https://github.com/chenglou/pretext),
+which measures and lays out text without the usual browser slowness — and asked a simple
+question: **what would it take to make an agent a genuine *expert* at it?** Not "has heard of
+it," but "reaches for the right API, dodges the footguns, and produces typography that actually
+looks considered."
+
+This repo is the answer I landed on. It started as a fun experiment and grew into a whole little
+toolkit: skills the agent auto-uses, vetted recipes, a linter that catches the classic mistakes,
+multi-agent workflows, and an MCP server that can even spin up a *real browser* to check its own
+work. I tried to keep it honest the whole way — everything is verified against the real source,
+with **zero invented APIs**.
+
+So yeah — it's mostly a **fun experiment**: a study in how deep you can push an agent's expertise
+in one narrow domain if you really try. But it's also genuinely useful. If you build anything
+with text on the web, the recipes and tools in here are real, and they work.
+
+If even one person ships something a little more beautiful because of this, it was worth it.
+**I hope you get some use out of it. :)**
+
+*— Connor · built with a lot of help from [Claude Code](https://claude.com/claude-code).*
+
+## See it in action
+
+No install needed — just open these in a browser:
+
+- **[`index.html`](index.html)** — the landing page (start here)
+- **[`demo/showcase.html`](demo/showcase.html)** — a live **with/without pretext** demo: flip one switch and watch 7 examples change. Drag the photo in example 07 to see text wrap around it in real time.
+- The three explainers: **[the toolkit, explained](pretexter-explained.html)** · **[render · shape · see](pretexter-capabilities.html)** · **[the complete tour](pretexter-toolkit.html)**
+
 ## What's inside
 
 ```
@@ -118,6 +153,9 @@ The server ships as a single self-contained `mcp/dist/server.js` (all deps bundl
 ## Develop
 
 ```sh
+node scripts/check.mjs   # repo invariants: 0 invented APIs, links resolve, hub routes, pitfalls valid
+bun test lib/            # the pure layout kit (place-runs, balance, css-sync, knuth-plass, …)
+
 cd mcp
 bun install          # dev only — Phase-1 runtime needs nothing (bundle is self-contained)
 bun test             # linter + Phase-2 disabled-path tests (no browser)
@@ -133,4 +171,11 @@ When you change pretext knowledge, **edit `knowledge/` once** — skills and the
 
 ## Credits & license
 
-Built on [`@chenglou/pretext`](https://github.com/chenglou/pretext) by Cheng Lou (MIT). The vendored reference snapshot and its provenance are in [`reference/`](reference/PROVENANCE.md). This toolkit is MIT-licensed.
+Built on [`@chenglou/pretext`](https://github.com/chenglou/pretext) by Cheng Lou — huge thanks for
+a library that's a joy to build on. The vendored reference snapshot and its provenance are in
+[`reference/`](reference/PROVENANCE.md).
+
+This toolkit is **MIT-licensed** — take it, fork it, learn from it, build something with it. No
+strings. If you make something cool, I'd love to hear about it.
+
+Thanks for stopping by. Go make some beautiful text. ✦
