@@ -31,7 +31,7 @@ with text on the web, the recipes and tools in here are real, and they work.
 If even one person ships something a little more beautiful because of this, it was worth it.
 **I hope you get some use out of it. :)**
 
-*— [your name] · built with a lot of help from [Claude Code](https://claude.com/claude-code).*
+*— [New1Direction](https://github.com/New1Direction) · built with a lot of help from [Claude Code](https://claude.com/claude-code).*
 
 ## See it in action
 
