@@ -11,7 +11,7 @@ concurrency:
 jobs:
   build:
     if: github.ref_name == 'pretexter/verified-upstream-v1'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +31,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git add -- mcp/dist
+          git add -f -- mcp/dist/pretext-browser.js mcp/dist/server.js
           git diff --cached --quiet && exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
