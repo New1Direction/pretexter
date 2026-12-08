@@ -14136,15 +14136,7 @@ function apiSection(query) {
 
 // src/lint.ts
 var MANUAL_REVIEW_IDS = ["font-not-synced-to-css", "empty-string-height-clamp"];
-var SEGMENT_APIS = [
-  "layoutWithLines",
-  "walkLineRanges",
-  "measureLineStats",
-  "measureNaturalWidth",
-  "layoutNextLine",
-  "layoutNextLineRange",
-  "materializeLineRange"
-];
+var SEGMENT_APIS = ["layoutWithLines", "layoutNextLine", "materializeLineRange"];
 var DEFAULT_SEVERITY = {
   "rerun-prepare-on-resize": "error",
   "system-ui-unsafe": "warning",
