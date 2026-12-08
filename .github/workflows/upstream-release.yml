@@ -1,0 +1,59 @@
+name: Upstream release watcher
+on:
+  schedule:
+    - cron: '23 12 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: pretext-upstream-release
+  cancel-in-progress: false
+jobs:
+  candidate:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Detect stable release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(gh api repos/chenglou/pretext/releases/latest --jq .tag_name)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          old="$(node -p "require('./reference/UPSTREAM.json').tag")"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "changed=$([[ "$tag" != "$old" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.release.outputs.changed == 'true'
+        name: Refresh immutable source and generated API
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          node scripts/sync-upstream.mjs --tag "$TAG"
+          node scripts/sync-upstream.mjs --check
+      - if: steps.release.outputs.changed == 'true'
+        name: Publish candidate branch and draft PR (never merge)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          branch="upstream/$TAG"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo "Candidate already exists; leaving reviewer changes untouched."
+            exit 0
+          fi
+          # Only generated reference and API files are allowed into this commit.
+          git add -- reference knowledge/api.md
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "chore: candidate upstream $TAG"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branch"
+          gh pr create --draft --head "$branch" --base "${{ github.event.repository.default_branch }}" --title "chore: evaluate Pretext $TAG" --body "Generated upstream source and API candidate. Not verified or approved for publication. Migrate handwritten recipes and linter, run all CI jobs manually if the bot-created PR does not trigger CI, and rebuild the tracked MCP bundles. Never auto-merge."

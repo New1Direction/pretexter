@@ -127,5 +127,6 @@ line positions, then for each `PositionedRun` shape `run.text` and paint at
 - **pretext-manual-layout** — line/cursor/range APIs that feed the line text you then shape.
 - **pretext-rich-inline** — styled inline runs (`@chenglou/pretext/rich-inline`); shape each fragment yourself.
 - **pretext-typography** — balanced rag, shrink-wrap, justification at the line level.
-- **pretext-i18n** — RTL/bidi `segLevels`, CJK `keep-all`, `setLocale`; itemize here before shaping.
 - **pretext-render** — line-level DOM / Canvas / SVG renderers ([`../../lib/render.ts`](../../lib/render.ts)) when you do *not* need per-glyph control.
+
+Pretext 1.x does not expose bidi embedding levels. Use a separate bidi resolver before glyph shaping; never derive visual x-coordinates from segment widths.

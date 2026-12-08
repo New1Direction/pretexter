@@ -26,7 +26,7 @@ reference). It does **not** fork or modify the library.
 
 ## Hard rules for pretext content
 
-1. **No invented APIs.** Every snippet must use a real export. Verify against
+1. **No invented APIs.** Every snippet must use a real export and the pinned signature. Pretext 1.x takes width before cursor, and no longer exposes bidi levels. Verify against
    `reference/src/layout.ts` (the `@chenglou/pretext` export) and `reference/src/rich-inline.ts`
    (the `@chenglou/pretext/rich-inline` export). When unsure an export/option/type exists, grep
    `reference/src` before using it.
@@ -38,8 +38,7 @@ reference). It does **not** fork or modify the library.
    `layout()`-time input.
 4. **Narrow CSS surface, on purpose.** `white-space: normal | pre-wrap`,
    `word-break: normal | keep-all`, `overflow-wrap: break-word`, `line-break: auto`. Don't imply more.
-5. **`system-ui` is unsafe** for accuracy on macOS — use a named font. Runtime needs
-   `Intl.Segmenter` + Canvas 2D `measureText`.
+5. **`system-ui` is unsafe** for accuracy on macOS — use a named font. Runtime needs Canvas 2D measurement and Unicode property escapes; Intl.Segmenter is required for certain Southeast Asian scripts.
 
 ## Where things live
 

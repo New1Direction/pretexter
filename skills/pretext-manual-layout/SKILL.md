@@ -3,14 +3,14 @@ name: pretext-manual-layout
 description: Use when rendering wrapped text yourself with @chenglou/pretext — drawing paragraph lines to Canvas with fillText, emitting SVG <text> per line, server-side/WebGL line layout, flowing text around a floated image at variable per-line widths, shrink-wrapping a chat bubble or tag to its tightest width, or balancing a heading. Covers prepareWithSegments plus the line/range/cursor APIs (layoutWithLines, walkLineRanges, measureLineStats, measureNaturalWidth, layoutNextLine, layoutNextLineRange, materializeLineRange, LayoutCursor).
 ---
 
-This skill is use case 2: you own the rendering. `prepareWithSegments()` gives you the segment-bearing handle that the line/range/cursor APIs read, so you can get each line's text, width, and cursors and draw them however you like (Canvas, SVG, WebGL, server string emit). For plain height/line-count without rendering, use **pretext-measure** instead. For styled inline runs (chips, mentions, code spans), use **pretext-rich-inline**.
+This skill covers manual rendering. Use prepare() for counts, widths and ranges; use prepareWithSegments() only when you need to materialize line text. For mixed fonts use pretext-rich-inline.
 
 Verify everything against `../../knowledge/api.md` (the API spine). The two-phase discipline holds: `prepareWithSegments()` once per `(text, font, options)`; the line APIs many times. `lineHeight` is never a prepare input — it enters at layout time only.
 
 ## Decision aid — which API
 
 - **Fixed width, render every line** → `layoutWithLines(prepared, maxWidth, lineHeight)` → iterate `result.lines[i].text`. Keep off the resize hot path; it materializes every line.
-- **Variable width per line** (float-aware flow, drop cap, moving obstacle) → seed a `LayoutCursor`, loop `layoutNextLineRange(prepared, cursor, widthForThisRow)`, materialize the lines you draw, advance `cursor = range.end`, stop on `null`. Use `layoutNextLine()` instead when you need the text for every line anyway.
+- **Variable width per line** (float-aware flow, drop cap, moving obstacle) → seed a `LayoutCursor`, loop `layoutNextLineRange(prepared, widthForThisRow, cursor)`, materialize the lines you draw, advance `cursor = range.end`, stop on `null`. Use `layoutNextLine()` instead when you need the text for every line anyway.
 - **Just the count / widest width at one width** → `measureLineStats(prepared, maxWidth)` → `{ lineCount, maxLineWidth }`. No string allocation.
 - **Speculative width search** (shrink-wrap, balanced text) → probe with `measureLineStats` / `walkLineRanges` (non-materializing), then call `layoutWithLines()` **once** at the chosen width.
 - **Intrinsic width** (size a container to its content; upper bound for a search) → `measureNaturalWidth(prepared)` (widest forced line at infinite width).
@@ -21,7 +21,7 @@ Verify everything against `../../knowledge/api.md` (the API spine). The two-phas
 
 ## Pitfalls (see ../../knowledge/pitfalls.md)
 
-- **prepare-vs-preparewithsegments-misuse** — the line/range/cursor APIs require `prepareWithSegments()`; the opaque `prepare()` handle carries no segments and won't type-check here. Use `prepare()` only for plain `layout()`.
+- **prepare-vs-preparewithsegments-misuse** — only layoutWithLines(), layoutNextLine() and materializeLineRange() require the richer handle; non-materializing range and stats APIs accept PreparedText.
 - **materialize-in-hot-loop** — probing/stats loops must use the non-materializing APIs (`measureLineStats`, `walkLineRanges`, `layoutNextLineRange`). Materialize only the lines you actually draw, once.
 - **lineheight-not-synced** — `lineHeight` is a layout-time multiplier; resolve a unitless CSS `line-height` (e.g. `1.5`) to px first and mirror your draw step (canvas `y += lineHeight`, SVG baseline advance) to it.
 - **font-not-synced-to-css** / **system-ui-unsafe** — the canvas/SVG draw `font` must equal the string passed to `prepareWithSegments()`; use a named font (Inter, Helvetica), never `system-ui`.
@@ -68,7 +68,7 @@ let y = 0
 while (true) {
   const maxWidth = y < image.bottom ? 320 - image.width : 320 // narrower beside the float
   const x = y < image.bottom ? image.width : 0
-  const range = layoutNextLineRange(prepared, cursor, maxWidth) // no string built yet
+  const range = layoutNextLineRange(prepared, maxWidth, cursor) // no string built yet
   if (range === null) break
   const line = materializeLineRange(prepared, range) // materialize the drawn line only
   ctx.fillText(line.text, x, y)

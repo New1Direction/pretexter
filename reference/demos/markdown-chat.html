@@ -20,9 +20,7 @@
       --assistant-code: #313840;
       --user-code: #323840;
       --chat-width: 860px;
-      --message-side-padding: 22px;
       --occlusion-banner-height: 61px;
-      --occlusion-banner-padding-block: 12px;
       --virtualization-toggle-padding-block: 10px;
       --virtualization-toggle-padding-inline: 14px;
       --virtualization-toggle-font-size: 12px;
@@ -50,20 +48,24 @@
       position: absolute;
       inset: 0;
       overflow: auto;
+      /* The chat is sized from this box's width, and no event fires when a
+         classic scrollbar appears, so its room is kept from the first frame. */
+      scrollbar-gutter: stable;
     }
     .chat-canvas {
       position: relative;
       width: var(--chat-width);
-      min-height: 100%;
       margin: 0 auto;
     }
+    /* The chat is centered in the viewport's client width, which leaves out a
+       classic scrollbar's gutter. So the layer is as wide as the client width
+       the frame read, and the banners are centered in it like the chat. */
     .occlusion-layer {
       position: absolute;
       top: 0;
       bottom: 0;
-      left: 50%;
-      width: min(100%, var(--chat-width));
-      transform: translateX(-50%);
+      left: 0;
+      width: var(--chat-viewport-width, 100%);
       z-index: 4;
       pointer-events: none;
     }
@@ -71,6 +73,9 @@
       position: absolute;
       left: 0;
       right: 0;
+      /* Until the first frame, --chat-width is the 860px default above. */
+      width: min(100%, var(--chat-width));
+      margin-inline: auto;
       height: var(--occlusion-banner-height);
       background: var(--page);
       transition:
@@ -83,7 +88,7 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      padding: var(--occlusion-banner-padding-block) 20px;
+      padding-inline: 20px;
       background:
         linear-gradient(
           to bottom,
@@ -142,40 +147,16 @@
     }
     .msg {
       position: absolute;
-      left: 0;
-      width: 100%;
-      padding-inline: var(--message-side-padding);
-      display: flex;
     }
-    .msg--assistant { justify-content: flex-start; }
-    .msg--user { justify-content: flex-end; }
-    .msg-bubble {
-      position: relative;
-      flex: 0 0 auto;
-      max-width: 100%;
+    .msg--user {
       border-radius: 16px;
-      background: transparent;
-    }
-    .msg--user .msg-bubble {
       background: var(--user-bubble);
       box-shadow:
         inset 0 0 0 1px var(--user-bubble-border),
         0 6px 14px rgb(0 0 0 / 0.09);
     }
-    .msg--assistant .msg-bubble {
-      border: 0;
-      border-radius: 0;
-      box-shadow: none;
-    }
-    .block {
-      position: absolute;
-      left: 0;
-      width: 100%;
-    }
     .quote-rail {
       position: absolute;
-      top: 0;
-      bottom: 0;
       width: 3px;
       border-radius: 999px;
       background: rgb(158 166 178 / 0.18);
@@ -184,55 +165,38 @@
       position: absolute;
       white-space: pre;
       color: var(--muted);
-      font: 600 11px/1 "SF Mono", ui-monospace, Menlo, monospace;
+      font: var(--marker-font);
+      line-height: 1;
     }
-    .block-marker--task {
-      color: var(--muted);
-    }
-    .line-row {
+    .inline-line {
       position: absolute;
-      display: flex;
-      align-items: center;
-      gap: 0;
-      width: max-content;
+      /* Spaces collapse as in the text Pretext laid out, so a line that wraps
+         inside an item doesn't paint the space it ends on. */
+      white-space: nowrap;
+      font: var(--font);
     }
     .frag {
-      display: inline-block;
-      white-space: pre;
+      font: var(--font);
       line-height: 1;
       color: var(--ink);
-      vertical-align: baseline;
-    }
-    .frag--body {
-      font: 400 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    }
-    .frag--heading-1 {
-      font: 700 20px/1 "Iowan Old Style", Georgia, "Times New Roman", serif;
-      letter-spacing: -0.01em;
-    }
-    .frag--heading-2 {
-      font: 700 17px/1 "Iowan Old Style", Georgia, "Times New Roman", serif;
-      letter-spacing: -0.01em;
     }
     .frag--code {
-      padding: 2px 6px 3px;
+      padding: 2px var(--inline-code-padding-x) 3px;
       border-radius: 8px;
-      background: rgb(49 56 64 / 1);
-      font: 600 12px/1 "SF Mono", ui-monospace, Menlo, monospace;
-    }
-    .msg--user .frag--code {
-      background: rgb(49 56 64 / 1);
     }
     .frag--chip {
-      display: inline-flex;
-      align-items: center;
-      padding: 0 7px;
-      min-height: 18px;
+      padding: 3px var(--image-padding-x);
       border-radius: 999px;
-      background: rgb(49 56 64 / 1);
       color: var(--accent);
-      font: 700 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      transform: translateY(1px);
+    }
+    /* A pill is one surface step from the ground behind it. */
+    .msg--assistant .frag--code,
+    .msg--assistant .frag--chip {
+      background: var(--user-bubble);
+    }
+    .msg--user .frag--code,
+    .msg--user .frag--chip {
+      background: var(--assistant-code);
     }
     .is-link {
       color: var(--accent);
@@ -240,19 +204,15 @@
       text-decoration-thickness: 1px;
       text-underline-offset: 0.14em;
     }
-    .msg--user .is-link {
-      color: var(--accent);
-    }
-    .is-em { font-style: italic; }
-    .is-strong { font-weight: 700; }
     .is-del { text-decoration: line-through; text-decoration-thickness: 1px; }
     .code-box {
       position: absolute;
-      top: 0;
       border-radius: 10px;
       background: var(--assistant-code);
-      border: 1px solid rgba(255, 255, 255, 0.035);
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.02);
+      /* A shadow ring takes no room, so lines sit the model's padding from the edge. */
+      box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.035),
+        inset 0 1px 0 rgb(255 255 255 / 0.02);
     }
     .msg--user .code-box {
       background: var(--user-code);
@@ -260,7 +220,8 @@
     .code-line {
       position: absolute;
       white-space: pre;
-      font: 500 12px/18px "SF Mono", ui-monospace, Menlo, Monaco, monospace;
+      font: var(--code-font);
+      line-height: var(--code-line-height);
       color: var(--ink);
     }
     .rule-line {
@@ -277,12 +238,12 @@
     </div>
 
     <div class="occlusion-layer">
-      <div class="occlusion-banner occlusion-banner--top" id="top-banner">
+      <div class="occlusion-banner occlusion-banner--top">
         <button class="virtualization-toggle" id="virtualization-toggle" type="button" aria-pressed="false">
           Show virtualization mask
         </button>
       </div>
-      <div class="occlusion-banner occlusion-banner--bottom" id="bottom-banner"></div>
+      <div class="occlusion-banner occlusion-banner--bottom"></div>
     </div>
   </main>
   <script type="module" src="./markdown-chat.ts"></script>

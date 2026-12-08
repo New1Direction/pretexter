@@ -342,4 +342,4 @@ function renderTextWebGL(
 **Related:**
 
 - **Pitfalls:** `font-not-synced-to-css`, `lineheight-not-synced`, `system-ui-unsafe`, `variable-font-axis-not-in-font-string`, `rerun-prepare-on-resize`, `prepare-does-horizontal-only`, `prepare-vs-preparewithsegments-misuse`, `empty-string-height-clamp`, `missing-intl-segmenter`.
-- **Sibling recipes:** [`svg-typography.md`](./svg-typography.md) (same line-emit pattern for a vector target), [`canvas-editorial.md`](./canvas-editorial.md) (the Canvas-2D renderer this defers from), [`rtl-arabic.md`](./rtl-arabic.md) (why approximate advances break for bidi/complex scripts, and using `segLevels` for run order — the case where you must swap in a real shaper).
+- **Sibling recipes:** [`svg-typography.md`](./svg-typography.md) (same line-emit pattern for a vector target), [`canvas-editorial.md`](./canvas-editorial.md) (the Canvas-2D renderer this defers from), [`rtl-arabic.md`](./rtl-arabic.md) (why approximate advances break for bidi/complex scripts, and using an independent bidi resolver for run order — the case where you must swap in a real shaper).

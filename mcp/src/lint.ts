@@ -28,15 +28,7 @@ export type PitfallMeta = { id: string; title: string; why: string; fix: string 
 /** Pitfalls that are real but not reliably static-detectable; surfaced as reminders. */
 export const MANUAL_REVIEW_IDS = ['font-not-synced-to-css', 'empty-string-height-clamp'] as const
 
-const SEGMENT_APIS = [
-  'layoutWithLines',
-  'walkLineRanges',
-  'measureLineStats',
-  'measureNaturalWidth',
-  'layoutNextLine',
-  'layoutNextLineRange',
-  'materializeLineRange',
-]
+const SEGMENT_APIS = ['layoutWithLines', 'layoutNextLine', 'materializeLineRange']
 
 const DEFAULT_SEVERITY: Record<string, Severity> = {
   'rerun-prepare-on-resize': 'error',

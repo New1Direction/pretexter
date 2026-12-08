@@ -104,7 +104,7 @@ const impl = await agent(
 phase('Review')
 const LENSES = [
   { key: 'correctness', prompt: 'Verify every pretext API call + signature against reference/src and api.md. Flag invented APIs, wrong arity, prepare/prepareWithSegments misuse, wrong return-shape use.' },
-  { key: 'i18n-bidi', prompt: 'Check RTL/bidi, CJK keep-all, SE-Asian, and soft-hyphen handling, plus the "segLevels widths are for line breaking, not glyph x-coordinates" caveat.' },
+  { key: 'i18n-bidi', prompt: 'Check RTL/bidi, CJK keep-all, SE-Asian, and soft-hyphen handling, plus the "segment widths are for line breaking, not glyph coordinates; resolve visual bidi order separately" caveat.' },
   { key: 'performance', prompt: 'Check the hot path: prepare() once / layout() many, no re-prepare on resize, no materialize* inside probe walks, no needless allocations on resize.' },
   { key: 'typography', prompt: 'Assess typographic quality: line balance, vertical rhythm, shrink-wrap opportunities, justification choices, widow/orphan control. Propose concrete improvements.' },
 ]

@@ -1,6 +1,6 @@
 {
   "name": "@pretexter/mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Pretexter MCP server — serves the canonical @chenglou/pretext knowledge layer (API, recipes, pitfalls) and a static pretext linter to any connected agent. Phase 2 adds real headless-Chromium layout execution.",
@@ -13,7 +13,10 @@
     "dev": "bun run src/server.ts",
     "start": "node dist/server.js",
     "test": "bun test",
-    "test:layout": "PRETEXT_ENABLE_LAYOUT=1 bun test src/layout-run.test.ts"
+    "test:layout": "PRETEXT_ENABLE_LAYOUT=1 bun test src/layout-run.test.ts",
+    "verify:upstream": "node ../scripts/sync-upstream.mjs --check",
+    "verify:examples": "node ../scripts/verify-examples.mjs",
+    "test:parity": "node scripts/browser-parity.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0"
@@ -22,7 +25,6 @@
     "playwright": "^1.49.0"
   },
   "devDependencies": {
-    "@chenglou/pretext": "^0.0.7",
     "@types/bun": "^1.3.14",
     "@types/node": "^22.0.0",
     "playwright": "^1.49.0",

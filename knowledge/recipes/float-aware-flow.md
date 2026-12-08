@@ -33,7 +33,7 @@ function flow(ctx: CanvasRenderingContext2D): void {
     const maxWidth = y < image.bottom ? COLUMN_WIDTH - image.width : COLUMN_WIDTH
     const x = y < image.bottom ? image.width : 0 // image floats left; text starts past it
 
-    const range = layoutNextLineRange(prepared, cursor, maxWidth)
+    const range = layoutNextLineRange(prepared, maxWidth, cursor)
     if (range === null) break // paragraph exhausted
 
     const line = materializeLineRange(prepared, range)
@@ -49,7 +49,7 @@ If every line needs its text string anyway, `layoutNextLine()` folds the two cal
 ```ts
 import { layoutNextLine } from '@chenglou/pretext'
 
-const line = layoutNextLine(prepared, cursor, maxWidth) // LayoutLine | null
+const line = layoutNextLine(prepared, maxWidth, cursor) // LayoutLine | null
 if (line === null) return
 ctx.fillText(line.text, x, y)
 cursor = line.end
