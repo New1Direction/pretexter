@@ -1,8 +1,40 @@
+<div align="center">
+
+<a href="https://new1direction.github.io/pretexter/demos/"><img src="docs/media/hero.gif" alt="Pretexter demos: 50,968 glyphs flying between a page, a sphere and a galaxy; words made of words; a paragraph you play Breakout against; a dancer made of prose" width="100%"></a>
+
 # Pretexter
 
-**An all-in-one Claude Code plugin that makes agents experts at [`@chenglou/pretext`](https://github.com/chenglou/pretext)** — the library for fast, accurate, multilingual **text measurement & layout without DOM reflow** (line breaks, paragraph height, line counts, shrink-wrap widths, rich inline flow; rendering to DOM, Canvas, SVG, and server-side).
+**Text layout without the DOM, and the toolkit that makes AI agents experts at it.**
 
-Pretexter gives your agents the knowledge and tooling to produce **stunning, smooth, technically-correct typography** on demand: hub-and-spoke skills, slash commands, multi-agent workflows, a versioned offline reference, and a bundled MCP server other tools can connect to.
+[![CI](https://github.com/New1Direction/pretexter/actions/workflows/ci.yml/badge.svg)](https://github.com/New1Direction/pretexter/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-ff2a14.svg)](LICENSE)
+[![pretext v1.0.0](https://img.shields.io/badge/pretext-v1.0.0%20pinned-040406.svg)](reference/PROVENANCE.md)
+[![Live demos](https://img.shields.io/badge/demos-live-00b4c8.svg)](https://new1direction.github.io/pretexter/demos/)
+
+**[Live demos](https://new1direction.github.io/pretexter/demos/)** · **[What it is](https://new1direction.github.io/pretexter/pretexter-explained.html)** · **[Install](#install)** · **[MCP server](#the-mcp-server)**
+
+</div>
+
+Pretexter is an all-in-one Claude Code plugin for [`@chenglou/pretext`](https://github.com/chenglou/pretext), the library for fast, accurate, multilingual **text measurement and layout without DOM reflow** (line breaks, paragraph height, line counts, shrink-wrap widths, rich inline flow; rendering to DOM, Canvas, SVG and server-side).
+
+It gives your agents the knowledge and tooling to produce typography that is correct and looks considered:
+
+| | |
+|---|---|
+| **9 skills** | a hub plus 8 spokes that trigger on their own: measure, manual layout, rich inline, typography, i18n, render, shaping, CSS |
+| **29 recipes** | vetted, runnable answers to real layout tasks |
+| **A linter** | catches the 11 classic pretext footguns, with line numbers and fixes |
+| **An MCP server** | 9 tools any agent can connect to; four of them drive a real browser for ground-truth numbers and PNG previews |
+| **Zero invented APIs** | every snippet is checked in CI against the pinned upstream source |
+
+## Quick start
+
+```sh
+git clone https://github.com/New1Direction/pretexter
+claude --plugin-dir ./pretexter
+```
+
+Then ask for anything involving text: *"a chat bubble that shrink-wraps to its text"*, *"why does this paragraph's height jump on load?"*, or run `/pretext-new`. More ways to install are [below](#install).
 
 > Pretexter is *tooling about* pretext. It does not fork or modify the library. The real pretext source lives, unmodified, in [`reference/`](reference/PROVENANCE.md).
 
@@ -35,11 +67,26 @@ If even one person ships something a little more beautiful because of this, it w
 
 ## See it in action
 
-No install needed — just open these in a browser:
+Every demo runs live in your browser, on the unmodified pretext engine. **[Open the full portfolio](https://new1direction.github.io/pretexter/demos/)** or pick one:
 
-- **[`index.html`](index.html)** — the landing page (start here)
-- **[`demo/showcase.html`](demo/showcase.html)** — a live **with/without pretext** demo: flip one switch and watch 7 examples change. Drag the photo in example 07 to see text wrap around it in real time.
-- The three explainers: **[the toolkit, explained](pretexter-explained.html)** · **[render · shape · see](pretexter-capabilities.html)** · **[the complete tour](pretexter-toolkit.html)**
+<table>
+<tr>
+<td width="33%" valign="top"><a href="https://new1direction.github.io/pretexter/demos/showpieces/glyph-galaxy.html"><img src="docs/media/glyph-galaxy.jpg" alt="Glyph Galaxy"></a><br><b><a href="https://new1direction.github.io/pretexter/demos/showpieces/glyph-galaxy.html">Glyph Galaxy</a></b><br><sub>A whole essay, 50,968 glyphs, re-typeset in milliseconds and flown on the GPU between a page, a sphere, a word, a helix and a galaxy.</sub></td>
+<td width="33%" valign="top"><a href="https://new1direction.github.io/pretexter/demos/showpieces/words-of-words.html"><img src="docs/media/words-of-words.jpg" alt="Words of Words"></a><br><b><a href="https://new1direction.github.io/pretexter/demos/showpieces/words-of-words.html">Words of Words</a></b><br><sub>Type anything. Prose fills every letter and the space around it, one <code>layoutNextLine()</code> call per gap.</sub></td>
+<td width="33%" valign="top"><a href="https://new1direction.github.io/pretexter/demos/showpieces/reflow-breakout.html"><img src="docs/media/reflow-breakout.jpg" alt="Reflow Breakout"></a><br><b><a href="https://new1direction.github.io/pretexter/demos/showpieces/reflow-breakout.html">Reflow Breakout</a></b><br><sub>Every word is a brick. Break one and the paragraph re-justifies itself with Knuth-Plass before the ball comes back.</sub></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><a href="https://new1direction.github.io/pretexter/demos/showpieces/unknown-prose.html"><img src="docs/media/unknown-prose.jpg" alt="Unknown Prose"></a><br><b><a href="https://new1direction.github.io/pretexter/demos/showpieces/unknown-prose.html">Unknown Prose</a></b><br><sub>Sound as ridgelines of text. Each ridge asks for a line exactly as long as its wave.</sub></td>
+<td width="33%" valign="top"><a href="https://new1direction.github.io/pretexter/demos/showpieces/body-text.html"><img src="docs/media/body-text.jpg" alt="Body Text"></a><br><b><a href="https://new1direction.github.io/pretexter/demos/showpieces/body-text.html">Body Text</a></b><br><sub>A paragraph poured into a moving silhouette, re-typeset sixty times a second. Works with your camera too.</sub></td>
+<td width="33%" valign="top"><a href="https://new1direction.github.io/pretexter/demos/index.html#act-0"><img src="docs/media/laser-rift.jpg" alt="Laser Rift"></a><br><b><a href="https://new1direction.github.io/pretexter/demos/index.html#act-0">Laser Rift</a></b><br><sub>Drag to carve straight through live prose. One cursor streams across every gap, with no DOM reflow.</sub></td>
+</tr>
+</table>
+
+There is more in the portfolio: text inside a fluid solver, shatter-and-reform physics, prose on a morphing 3D surface, nine layout engines in one frame, and seven technical benches.
+
+To see what pretext changes, open the **[with / without pretext showcase](https://new1direction.github.io/pretexter/demo/showcase.html)** and flip the switch: seven examples change at once. The three explainers go deeper: **[the toolkit, explained](https://new1direction.github.io/pretexter/pretexter-explained.html)** · **[render · shape · see](https://new1direction.github.io/pretexter/pretexter-capabilities.html)** · **[the complete tour](https://new1direction.github.io/pretexter/pretexter-toolkit.html)**.
+
+Everything is static, so it also works offline: clone the repo and open [`index.html`](index.html), or serve the folder with `python3 -m http.server` for the pages in [`demos/`](demos/).
 
 ## What's inside
 
@@ -52,7 +99,8 @@ pretexter/
 ├── commands/         ← /pretext-new · /pretext-review · /pretext-demo · /pretext-explain
 ├── agents/           ← pretext-reviewer subagent
 ├── workflows/        ← pretext-build · pretext-audit (multi-agent orchestration)
-└── mcp/              ← bundled MCP server (knowledge + recipes + linter; Phase-2 layout/glyph-metrics/preview)
+├── mcp/              ← bundled MCP server (knowledge + recipes + linter; Phase-2 layout/glyph-metrics/preview)
+└── demos/            ← the live portfolio: 5 acts, 5 showpieces, 7 technical benches (static, no build)
 ```
 
 The **knowledge layer is canonical**, generated API documentation is tied to an immutable upstream tag and verified against the source snapshot. Skills and recipes are independently checked; updates are reviewable, never automatically merged. Every code snippet in the toolkit uses only real pretext exports, verified against `reference/src`.
@@ -169,17 +217,17 @@ bun run test:layout  # PRETEXT_ENABLE_LAYOUT=1 — exercises real layout in Chro
 
 When you change pretext knowledge, **edit `knowledge/` once** — skills and the MCP both read it (see [`AGENTS.md`](AGENTS.md)).
 
+## Verified upstream lifecycle
+
+Pretexter targets upstream **v1.0.0** (see `reference/UPSTREAM.json`). The browser engine builds from the exact vendored source, not a separate floating npm dependency. Run `node scripts/sync-upstream.mjs --check` for provenance and generated API validation; `node scripts/sync-upstream.mjs --tag v1.0.0` refreshes the curated snapshot from the official repository. Run the checks, build the bundles, and run browser parity before publishing. The scheduled release watcher opens a candidate PR; changes are never automatically merged. See `docs/verified-upstream.md`.
+
 ## Credits & license
 
 Built on [`@chenglou/pretext`](https://github.com/chenglou/pretext) by Cheng Lou — huge thanks for
 a library that's a joy to build on. The vendored reference snapshot and its provenance are in
-[`reference/`](reference/PROVENANCE.md).
+[`reference/`](reference/PROVENANCE.md). The 3D demos use [three.js](https://threejs.org) (MIT), vendored in `demos/vendor/`.
 
 This toolkit is **MIT-licensed** — take it, fork it, learn from it, build something with it. No
 strings. If you make something cool, I'd love to hear about it.
 
 Thanks for stopping by. Go make some beautiful text. ✦
-
-## Verified upstream lifecycle
-
-Pretexter targets upstream **v1.0.0** (see `reference/UPSTREAM.json`). The browser engine builds from the exact vendored source, not a separate floating npm dependency. Run `node scripts/sync-upstream.mjs --check` for provenance and generated API validation; `node scripts/sync-upstream.mjs --tag v1.0.0` refreshes the curated snapshot from the official repository. Run the checks, build the bundles, and run browser parity before publishing. The scheduled release watcher opens a candidate PR; changes are never automatically merged. See `docs/verified-upstream.md`.

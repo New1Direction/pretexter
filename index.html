@@ -35,7 +35,7 @@
   .meta{font-family:var(--mono); font-size:.72rem; letter-spacing:.04em; color:var(--ink-3); margin-top:1.6em}
   .meta b{color:var(--accent-deep)}
 
-  .nav{margin-top:clamp(36px,5vw,60px); display:grid; grid-template-columns:repeat(3,1fr); gap:2px; background:var(--rule); border:1px solid var(--rule)}
+  .nav{margin-top:clamp(36px,5vw,60px); display:grid; grid-template-columns:repeat(2,1fr); gap:2px; background:var(--rule); border:1px solid var(--rule)}
   @media(max-width:760px){ .nav{grid-template-columns:1fr} }
   .nav a{display:flex; flex-direction:column; gap:.5em; background:var(--paper); padding:clamp(24px,3vw,38px); text-decoration:none; color:var(--ink); transition:background .25s ease, transform .25s ease; position:relative}
   .nav a:hover{background:var(--paper-2)}
@@ -63,6 +63,12 @@
     <p class="meta rise d3">9 skills · 9 MCP tools · 29 recipes · pure lib kit · verified, <b>0 invented APIs</b></p>
 
     <nav class="nav rise d4">
+      <a href="demos/index.html">
+        <span class="n">00</span>
+        <h2>The live demos</h2>
+        <p>Glyph galaxies, words made of words, a paragraph you play Breakout against. Text layout as a spectacle, running in your browser.</p>
+        <span class="go">play →</span>
+      </a>
       <a href="pretexter-explained.html">
         <span class="n">01</span>
         <h2>The toolkit, explained</h2>
