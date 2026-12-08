@@ -19,7 +19,7 @@ Pretexter is an all-in-one Claude Code plugin for [`@chenglou/pretext`](https://
 
 It gives your agents the knowledge and tooling to produce typography that is correct and looks considered:
 
-| | |
+| In the box | What it does |
 |---|---|
 | **9 skills** | a hub plus 8 spokes that trigger on their own: measure, manual layout, rich inline, typography, i18n, render, shaping, CSS |
 | **29 recipes** | vetted, runnable answers to real layout tasks |
