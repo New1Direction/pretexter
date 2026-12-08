@@ -137,3 +137,7 @@ See [../../knowledge/pitfalls.md](../../knowledge/pitfalls.md):
 ## Related skills
 
 **pretext** (hub) · **pretext-measure** (uniform-font height/lines) · **pretext-manual-layout** (single-font line rendering, ranges, cursors) · **pretext-typography** (artistic correctness) · **pretext-i18n** (segmentation, RTL, CJK). Review with **/pretext-review** or **pretext-reviewer**.
+
+## Pretext 1.x contract
+
+Pass optional paragraph options to prepareRichInline(items, options); inline boxes use { width }. Materialized fragments use sourceStart/sourceEnd for UTF-16 offsets, and gapItemIndex identifies the font owning a collapsed space. Do not treat rich-inline cursors as raw string offsets. See the pinned upstream API for vertical metrics and padding caveats.

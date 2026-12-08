@@ -6,11 +6,12 @@
  * the toolkit's pure layout kit (placeRuns, layoutBox, runsToSVG, renderRunsToCanvas,
  * renderRunsToDOM) so page.evaluate can lay out, position, render, and screenshot real text.
  *
- * This is the only place the published @chenglou/pretext package + the lib/ kit are consumed
+ * This is the only place the pinned upstream source + the lib/ kit are consumed
  * in the browser; none of it enters the Node server bundle.
  */
-import * as core from '@chenglou/pretext'
-import * as rich from '@chenglou/pretext/rich-inline'
+import upstream from '../../reference/UPSTREAM.json'
+import * as core from '../../reference/src/layout.ts'
+import * as rich from '../../reference/src/rich-inline.ts'
 import { placeRuns } from '../../lib/place-runs.ts'
 import { makeLayoutBox } from '../../lib/layout-box.ts'
 import { runsToSVG, renderRunsToCanvas, renderRunsToDOM, parseFont } from '../../lib/render.ts'
@@ -25,6 +26,7 @@ const layoutBox = makeLayoutBox(core as unknown as { prepareWithSegments: any; l
 
 ;(globalThis as unknown as { pretext: unknown }).pretext = {
   ...core,
+  upstreamVersion: upstream.version,
   rich,
   placeRuns,
   layoutBox,

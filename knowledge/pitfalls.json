@@ -43,8 +43,8 @@
     "id": "missing-intl-segmenter",
     "title": "No Intl.Segmenter / Canvas 2D feature guard for unsupported runtimes",
     "detect": "The module imports from '@chenglou/pretext' or '@chenglou/pretext/rich-inline' and calls prepare()/prepareWithSegments()/prepareRichInline(), but the codebase contains no feature guard for `Intl.Segmenter` (e.g. `typeof Intl.Segmenter === 'undefined'` / `'Segmenter' in Intl`) nor for Canvas 2D `measureText` before that call path runs, especially in code that may execute in SSR/Node or older runtimes.",
-    "why": "The runtime requires Intl.Segmenter and Canvas 2D text measurement. On a runtime lacking Intl.Segmenter (or without a 2D canvas), prepare() cannot run and will throw, breaking the page instead of degrading gracefully.",
-    "fix": "Before invoking prepare()/prepareWithSegments()/prepareRichInline(), guard for support (e.g. `typeof Intl !== 'undefined' && typeof Intl.Segmenter !== 'undefined'` and a usable Canvas 2D context). On unsupported runtimes fall back to your own measurement or skip the precompute. Do not run prepare() during SSR where these APIs are absent.",
+    "why": "Canvas 2D text measurement and Unicode property escapes are required; Intl.Segmenter is required for Southeast Asian scripts without spaces. In a non-browser runtime provide a compatible OffscreenCanvas measurement adapter.",
+    "fix": "Guard the required runtime features for your text. In SSR defer preparation or use a supported measurement adapter; test parity in the target browser.",
     "refs": "README 'Caveats' ('Runtime requires Intl.Segmenter and Canvas 2D text measurement. Browsers or runtimes without Intl.Segmenter are currently unsupported.')"
   },
   {
@@ -58,10 +58,10 @@
   {
     "id": "prepare-vs-preparewithsegments-misuse",
     "title": "Mixing up prepare() and prepareWithSegments()",
-    "detect": "Either: (a) a handle from `prepare(` is passed to a manual-layout API that needs segments — `layoutWithLines(`, `walkLineRanges(`, `measureLineStats(`, `measureNaturalWidth(`, `layoutNextLine(`, `layoutNextLineRange(`, `materializeLineRange(`; or (b) `prepareWithSegments(` is used but its result is only ever passed to `layout(` (the height-only fast path), paying for segment data that is never consumed.",
-    "why": "prepare() returns the opaque fast-path handle (PreparedText) for height/line-count only; it does not carry the segment arrays the range/cursor/line-materialization APIs read. Feeding it to those APIs is a type/semantic error. Conversely, using prepareWithSegments() purely for layout() builds and retains the richer structure (segments, bidi metadata) for no benefit.",
-    "fix": "Use prepare() when you only need { height, lineCount } via layout(). Use prepareWithSegments() when you need lines, ranges, cursors, stats, natural width, or materialized text. Pick the handle that matches the APIs you actually call.",
-    "refs": "README 'API' use-case 1 vs use-case 2; README 'Notes' ('PreparedText is the opaque fast-path handle. PreparedTextWithSegments is the richer manual-layout handle'); AGENTS.md 'prepare() should stay the opaque fast-path handle ... flow through prepareWithSegments()'"
+    "detect": "A handle from prepare() is passed to layoutWithLines(), layoutNextLine() or materializeLineRange(); or a richer handle is prepared unnecessarily when only geometry is needed.",
+    "why": "Pretext 1.x accepts PreparedText for layout(), measureLineStats(), measureNaturalWidth(), walkLineRanges() and layoutNextLineRange(). Only text materialization requires PreparedTextWithSegments.",
+    "fix": "Use prepare() for geometry and prepareWithSegments() when you need line text. For iterators pass width before the optional cursor.",
+    "refs": "Pinned README API glossary."
   },
   {
     "id": "materialize-in-hot-loop",

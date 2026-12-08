@@ -1,106 +1,43 @@
-// Text measurement for browser environments using canvas measureText.
-//
-// Problem: DOM-based text measurement (getBoundingClientRect, offsetHeight)
-// forces synchronous layout reflow. When components independently measure text,
-// each measurement triggers a reflow of the entire document. This creates
-// read/write interleaving that can cost 30ms+ per frame for 500 text blocks.
-//
-// Solution: two-phase measurement centered around canvas measureText.
-//   prepare(text, font) — segments text via Intl.Segmenter, measures each word
-//     via canvas, caches widths, and does one cached DOM calibration read per
-//     font when emoji correction is needed. Call once when text first appears.
-//   layout(prepared, maxWidth, lineHeight) — walks cached word widths with pure
-//     arithmetic to count lines and compute height. Call on every resize.
-//     ~0.0002ms per text.
-//
-// i18n: Intl.Segmenter handles CJK (per-character breaking), Thai, Arabic, etc.
-//   Bidi: simplified rich-path metadata for mixed LTR/RTL custom rendering.
-//   Punctuation merging: "better." measured as one unit (matches CSS behavior).
-//   Trailing whitespace: hangs past line edge without triggering breaks (CSS behavior).
-//   overflow-wrap: pre-measured grapheme widths enable character-level word breaking.
-//
-// Emoji correction: Chrome/Firefox canvas measures emoji wider than DOM at font
-//   sizes <24px on macOS (Apple Color Emoji). The inflation is constant per emoji
-//   grapheme at a given size, font-independent. Auto-detected by comparing canvas
-//   vs actual DOM emoji width (one cached DOM read per font). Safari canvas and
-//   DOM agree (both wider than fontSize), so correction = 0 there.
-//
-// Limitations:
-//   - system-ui font: canvas resolves to different optical variants than DOM on macOS.
-//     Use named fonts (Helvetica, Inter, etc.) for guaranteed accuracy.
-//     See RESEARCH.md "Discovery: system-ui font resolution mismatch".
-//
+// Prepare text with engine segmentation rules and cached Canvas measurements, then
+// lay it out with arithmetic. Preparation touches the DOM in three places: the emoji
+// correction's span, read once per font where Canvas measures an emoji wider than its
+// font size; the page's `<html lang>`, unless setLocale() gave a language; and, without
+// OffscreenCanvas, a canvas element never attached. Layout itself does no measurement
+// or string work.
+// Rich APIs add source cursors and text materialization.
+// Browser measurement limitations are documented in README.md and PLATFORM_BUGS.md.
 // Based on Sebastian Markbage's text-layout research (github.com/chenglou/text-layout).
 
-import { computeSegmentLevels } from './bidi.js'
+import { clearWordSegmenter } from './line-breaks.js'
 import {
   analyzeText,
-  canContinueKeepAllTextRun,
-  clearAnalysisCaches,
-  endsWithClosingQuote,
-  isCJK,
-  isNumericRunSegment,
-  kinsokuEnd,
-  kinsokuStart,
-  leftStickyPunctuation,
-  setAnalysisLocale,
-  type AnalysisChunk,
+  KIND_BITS,
+  SEGMENT_KINDS,
   type SegmentBreakKind,
-  type TextAnalysis,
   type WhiteSpaceMode,
   type WordBreakMode as AnalysisWordBreakMode,
 } from './analysis.js'
 import {
-  type BreakableFitMode,
   clearMeasurementCaches,
-  getCorrectedSegmentWidth,
-  getSegmentBreakableFitAdvances,
   getEngineProfile,
-  getFontMeasurementState,
-  getSegmentMetrics,
-  textMayContainEmoji,
+  getPreparationLanguage,
+  readLetterSpacing,
+  setLocaleLanguage,
 } from './measurement.js'
+import { measureAnalysis } from './prepare.js'
 import {
   countPreparedLines,
-  measurePreparedLineGeometry,
+  normalizeMaxWidth,
   normalizePreparedLineStart,
-  stepPreparedLineGeometryFromChunk,
+  stepPreparedLineGeometryFromStart,
   walkPreparedLinesRaw,
+  type PreparedLineBreakData,
 } from './line-break.js'
-import {
-  buildLineTextFromRange,
-  clearLineTextCaches,
-  getLineTextCache,
-} from './line-text.js'
-
-let sharedGraphemeSegmenter: Intl.Segmenter | null = null
-
-function getSharedGraphemeSegmenter(): Intl.Segmenter {
-  if (sharedGraphemeSegmenter === null) {
-    sharedGraphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-  }
-  return sharedGraphemeSegmenter
-}
+import { buildLineTextFromRange, type PreparedSegments } from './line-text.js'
 
 // --- Public types ---
 
 declare const preparedTextBrand: unique symbol
-
-type PreparedCore = {
-  widths: number[] // Segment widths, e.g. [42.5, 4.4, 37.2]
-  lineEndFitAdvances: number[] // Width contribution when a line ends after this segment
-  lineEndPaintAdvances: number[] // Painted contribution before terminal line-end letter-spacing
-  kinds: SegmentBreakKind[] // Break behavior per segment, e.g. ['text', 'space', 'text']
-  simpleLineWalkFastPath: boolean // Normal text can use the simpler old line walker across all layout APIs
-  segLevels: Int8Array | null // Rich-path bidi metadata for custom rendering; layout() never reads it
-  breakableFitAdvances: (number[] | null)[] // Per-grapheme fit advances for breakable segments, else null
-  breakablePreferredBreaks: (number[] | null)[] // Preferred grapheme break ends inside breakable segments, else null
-  letterSpacing: number // Extra advance between rendered graphemes on the same line
-  spacingGraphemeCounts: number[] // Rendered grapheme counts for letter-spacing gaps; empty when letterSpacing is 0
-  discretionaryHyphenWidth: number // Visible width added when a soft hyphen is chosen as the break
-  tabStopAdvance: number // Absolute advance between tab stops for pre-wrap tab segments
-  chunks: PreparedLineChunk[] // Precompiled hard-break chunks for line walking
-}
 
 // Keep the compact height-prediction handle opaque so the public API does not accidentally
 // calcify around the current parallel-array representation.
@@ -108,13 +45,23 @@ export type PreparedText = {
   readonly [preparedTextBrand]: true
 }
 
-type InternalPreparedText = PreparedText & PreparedCore
-
-// Manual-layout handle that exposes the structural segment data used by
-// range/cursor APIs and custom rendering.
-export type PreparedTextWithSegments = InternalPreparedText & {
-  segments: string[] // Segment text aligned with the parallel arrays, e.g. ['hello', ' ', 'world']
+// The handle that also keeps each segment's text, which the functions that return
+// line text need (layoutWithLines(), layoutNextLine() and materializeLineRange()),
+// and its kind, for the app's own rendering. Its type shows those two and each
+// segment's width, read-only, and none of the line walkers' other storage, which
+// changes with engine fixes (RESEARCH.md, Decisions Log, 2026-10-06).
+export type PreparedTextWithSegments = PreparedText & {
+  readonly segments: readonly string[] // Each segment's text, e.g. ['hello', ' ', 'world']
+  readonly kinds: readonly SegmentBreakKind[] // What each segment is, e.g. ['text', 'space', 'text']
+  readonly widths: ArrayLike<number> // Each segment's width in px, e.g. [42.5, 4.4, 37.2]
 }
+
+// What the two handles hold: the line walkers' data and, from prepareWithSegments(),
+// the segments' text and kinds. getInternalPrepared() reads a public handle as the
+// first; createLayoutLine() and layoutNextLine(), which pass theirs on to the line
+// text as it came, assert the second in place.
+type InternalPreparedText = PreparedText & PreparedLineBreakData
+type InternalPreparedTextWithSegments = PreparedText & PreparedSegments & { kinds: SegmentBreakKind[] }
 
 export type LayoutCursor = {
   segmentIndex: number // Segment index in `segments`
@@ -133,13 +80,13 @@ export type LineStats = {
 
 export type LayoutLine = {
   text: string // Full text content of this line, e.g. 'hello world'
-  width: number // Measured width of this line, e.g. 87.5
+  width: number // Measured width of this line, e.g. 87.5, leaving out spaces and tabs that hang past its end
   start: LayoutCursor // Inclusive start cursor in prepared segments/graphemes
   end: LayoutCursor // Exclusive end cursor in prepared segments/graphemes
 }
 
 export type LayoutLineRange = {
-  width: number // Measured width of this line, e.g. 87.5
+  width: number // Measured width of this line, e.g. 87.5, leaving out spaces and tabs that hang past its end
   start: LayoutCursor // Inclusive start cursor in prepared segments/graphemes
   end: LayoutCursor // Exclusive end cursor in prepared segments/graphemes
 }
@@ -156,513 +103,21 @@ export type PrepareOptions = {
   letterSpacing?: number
 }
 
-// Internal hard-break chunk hint for the line walker. Not public because
-// callers should not depend on the current chunking representation.
-type PreparedLineChunk = {
-  startSegmentIndex: number
-  endSegmentIndex: number
-  consumedEndSegmentIndex: number
-}
-
 // --- Public API ---
-
-function createEmptyPrepared(includeSegments: boolean): InternalPreparedText | PreparedTextWithSegments {
-  if (includeSegments) {
-    return {
-      widths: [],
-      lineEndFitAdvances: [],
-      lineEndPaintAdvances: [],
-      kinds: [],
-      simpleLineWalkFastPath: true,
-      segLevels: null,
-      breakableFitAdvances: [],
-      breakablePreferredBreaks: [],
-      letterSpacing: 0,
-      spacingGraphemeCounts: [],
-      discretionaryHyphenWidth: 0,
-      tabStopAdvance: 0,
-      chunks: [],
-      segments: [],
-    } as unknown as PreparedTextWithSegments
-  }
-  return {
-    widths: [],
-    lineEndFitAdvances: [],
-    lineEndPaintAdvances: [],
-    kinds: [],
-    simpleLineWalkFastPath: true,
-    segLevels: null,
-    breakableFitAdvances: [],
-    breakablePreferredBreaks: [],
-    letterSpacing: 0,
-    spacingGraphemeCounts: [],
-    discretionaryHyphenWidth: 0,
-    tabStopAdvance: 0,
-    chunks: [],
-  } as unknown as InternalPreparedText
-}
-
-type MeasuredTextUnit = {
-  text: string
-  start: number
-}
-
-function buildBaseCjkUnits(
-  segText: string,
-  engineProfile: ReturnType<typeof getEngineProfile>,
-): MeasuredTextUnit[] {
-  const units: MeasuredTextUnit[] = []
-  let unitParts: string[] = []
-  let unitStart = 0
-  let unitContainsCJK = false
-  let unitEndsWithClosingQuote = false
-  let unitIsSingleKinsokuEnd = false
-
-  function pushUnit(): void {
-    if (unitParts.length === 0) return
-    units.push({
-      text: unitParts.length === 1 ? unitParts[0]! : unitParts.join(''),
-      start: unitStart,
-    })
-    unitParts = []
-    unitContainsCJK = false
-    unitEndsWithClosingQuote = false
-    unitIsSingleKinsokuEnd = false
-  }
-
-  function startUnit(grapheme: string, start: number, graphemeContainsCJK: boolean): void {
-    unitParts = [grapheme]
-    unitStart = start
-    unitContainsCJK = graphemeContainsCJK
-    unitEndsWithClosingQuote = endsWithClosingQuote(grapheme)
-    unitIsSingleKinsokuEnd = kinsokuEnd.has(grapheme)
-  }
-
-  function appendToUnit(grapheme: string, graphemeContainsCJK: boolean): void {
-    unitParts.push(grapheme)
-    unitContainsCJK = unitContainsCJK || graphemeContainsCJK
-    const graphemeEndsWithClosingQuote = endsWithClosingQuote(grapheme)
-    if (grapheme.length === 1 && leftStickyPunctuation.has(grapheme)) {
-      unitEndsWithClosingQuote = unitEndsWithClosingQuote || graphemeEndsWithClosingQuote
-    } else {
-      unitEndsWithClosingQuote = graphemeEndsWithClosingQuote
-    }
-    unitIsSingleKinsokuEnd = false
-  }
-
-  for (const gs of getSharedGraphemeSegmenter().segment(segText)) {
-    const grapheme = gs.segment
-    const graphemeContainsCJK = isCJK(grapheme)
-
-    if (unitParts.length === 0) {
-      startUnit(grapheme, gs.index, graphemeContainsCJK)
-      continue
-    }
-
-    if (
-      unitIsSingleKinsokuEnd ||
-      kinsokuStart.has(grapheme) ||
-      leftStickyPunctuation.has(grapheme) ||
-      (engineProfile.carryCJKAfterClosingQuote &&
-        graphemeContainsCJK &&
-        unitEndsWithClosingQuote)
-    ) {
-      appendToUnit(grapheme, graphemeContainsCJK)
-      continue
-    }
-
-    if (!unitContainsCJK && !graphemeContainsCJK) {
-      appendToUnit(grapheme, graphemeContainsCJK)
-      continue
-    }
-
-    pushUnit()
-    startUnit(grapheme, gs.index, graphemeContainsCJK)
-  }
-
-  pushUnit()
-  return units
-}
-
-function mergeKeepAllTextUnits(
-  segText: string,
-  units: MeasuredTextUnit[],
-  breakAfterPunctuation: boolean,
-): MeasuredTextUnit[] {
-  if (units.length <= 1) return units
-
-  const merged: MeasuredTextUnit[] = []
-  let groupStart = -1
-  let groupContainsCJK = false
-
-  function pushMergedUnit(start: number, end: number): void {
-    const sourceStart = units[start]!.start
-    const sourceEnd = end < units.length ? units[end]!.start : segText.length
-
-    merged.push({
-      text: segText.slice(sourceStart, sourceEnd),
-      start: sourceStart,
-    })
-  }
-
-  function flushGroup(end: number): void {
-    if (groupStart < 0) return
-
-    if (groupContainsCJK) {
-      if (groupStart + 1 === end) {
-        merged.push(units[groupStart]!)
-      } else {
-        pushMergedUnit(groupStart, end)
-      }
-    } else {
-      for (let i = groupStart; i < end; i++) merged.push(units[i]!)
-    }
-
-    groupStart = -1
-    groupContainsCJK = false
-  }
-
-  for (let i = 0; i < units.length; i++) {
-    const unit = units[i]!
-    if (
-      groupStart >= 0 &&
-      !canContinueKeepAllTextRun(units[i - 1]!.text, breakAfterPunctuation)
-    ) {
-      flushGroup(i)
-    }
-    if (groupStart < 0) groupStart = i
-    groupContainsCJK = groupContainsCJK || isCJK(unit.text)
-  }
-
-  flushGroup(units.length)
-  return merged
-}
-
-function countRenderedSpacingGraphemes(
-  text: string,
-  kind: SegmentBreakKind,
-): number {
-  if (
-    kind === 'zero-width-break' ||
-    kind === 'soft-hyphen' ||
-    kind === 'hard-break'
-  ) {
-    return 0
-  }
-
-  if (kind === 'tab') return 1
-
-  let count = 0
-  const graphemeSegmenter = getSharedGraphemeSegmenter()
-  for (const _ of graphemeSegmenter.segment(text)) count++
-  return count
-}
-
-function isPreferredBreakGrapheme(grapheme: string): boolean {
-  return (
-    grapheme === '-' ||
-    grapheme === '\u058A' ||
-    grapheme === '\u2010' ||
-    grapheme === '\u2012' ||
-    grapheme === '\u2013' ||
-    grapheme === '\u2014'
-  )
-}
-
-function getBreakablePreferredBreaks(text: string): number[] | null {
-  if (!/[-\u058A\u2010\u2012\u2013\u2014]/u.test(text)) return null
-
-  const breaks: number[] = []
-  let graphemeIndex = 0
-  for (const gs of getSharedGraphemeSegmenter().segment(text)) {
-    graphemeIndex++
-    if (isPreferredBreakGrapheme(gs.segment)) breaks.push(graphemeIndex)
-  }
-
-  return breaks.length === 0 ? null : breaks
-}
-
-function addInternalLetterSpacing(width: number, graphemeCount: number, letterSpacing: number): number {
-  return graphemeCount > 1 ? width + (graphemeCount - 1) * letterSpacing : width
-}
-
-function measureAnalysis(
-  analysis: TextAnalysis,
-  font: string,
-  includeSegments: boolean,
-  wordBreak: WordBreakMode,
-  letterSpacing: number,
-): InternalPreparedText | PreparedTextWithSegments {
-  const engineProfile = getEngineProfile()
-  const { cache, emojiCorrection } = getFontMeasurementState(
-    font,
-    textMayContainEmoji(analysis.normalized),
-  )
-  const discretionaryHyphenWidth =
-    getCorrectedSegmentWidth('-', getSegmentMetrics('-', cache), emojiCorrection) +
-    (letterSpacing === 0 ? 0 : letterSpacing * 2)
-  const spaceWidth = getCorrectedSegmentWidth(' ', getSegmentMetrics(' ', cache), emojiCorrection)
-  const tabStopAdvance = spaceWidth * 8
-  const hasLetterSpacing = letterSpacing !== 0
-
-  if (analysis.len === 0) return createEmptyPrepared(includeSegments)
-
-  const widths: number[] = []
-  const lineEndFitAdvances: number[] = []
-  const lineEndPaintAdvances: number[] = []
-  const kinds: SegmentBreakKind[] = []
-  let simpleLineWalkFastPath = analysis.chunks.length <= 1 && !hasLetterSpacing
-  const segStarts = includeSegments ? [] as number[] : null
-  const breakableFitAdvances: (number[] | null)[] = []
-  const breakablePreferredBreaks: (number[] | null)[] = []
-  const spacingGraphemeCounts: number[] = []
-  const segments = includeSegments ? [] as string[] : null
-  const preparedStartByAnalysisIndex = Array.from<number>({ length: analysis.len })
-
-  function pushMeasuredSegment(
-    text: string,
-    width: number,
-    lineEndFitAdvance: number,
-    lineEndPaintAdvance: number,
-    kind: SegmentBreakKind,
-    start: number,
-    breakableFitAdvance: number[] | null,
-    breakablePreferredBreak: number[] | null,
-    spacingGraphemeCount: number,
-  ): void {
-    if (kind !== 'text' && kind !== 'space' && kind !== 'zero-width-break') {
-      simpleLineWalkFastPath = false
-    }
-    widths.push(width)
-    lineEndFitAdvances.push(lineEndFitAdvance)
-    lineEndPaintAdvances.push(lineEndPaintAdvance)
-    kinds.push(kind)
-    segStarts?.push(start)
-    breakableFitAdvances.push(breakableFitAdvance)
-    breakablePreferredBreaks.push(breakablePreferredBreak)
-    if (hasLetterSpacing) spacingGraphemeCounts.push(spacingGraphemeCount)
-    if (segments !== null) segments.push(text)
-  }
-
-  function pushMeasuredTextSegment(
-    text: string,
-    kind: SegmentBreakKind,
-    start: number,
-    wordLike: boolean,
-    allowOverflowBreaks: boolean,
-  ): void {
-    const textMetrics = getSegmentMetrics(text, cache)
-    const spacingGraphemeCount = hasLetterSpacing
-      ? countRenderedSpacingGraphemes(text, kind)
-      : 0
-    const width = addInternalLetterSpacing(
-      getCorrectedSegmentWidth(text, textMetrics, emojiCorrection),
-      spacingGraphemeCount,
-      letterSpacing,
-    )
-    const baseLineEndFitAdvance =
-      kind === 'space' || kind === 'preserved-space' || kind === 'zero-width-break'
-        ? 0
-        : width
-    const lineEndFitAdvance =
-      baseLineEndFitAdvance === 0
-        ? 0
-        : baseLineEndFitAdvance + (spacingGraphemeCount > 0 ? letterSpacing : 0)
-    const lineEndPaintAdvance =
-      kind === 'space' || kind === 'zero-width-break'
-        ? 0
-        : width
-
-    if (allowOverflowBreaks && wordLike && text.length > 1) {
-      let fitMode: BreakableFitMode = 'sum-graphemes'
-      if (letterSpacing !== 0) {
-        fitMode = 'segment-prefixes'
-      } else if (isNumericRunSegment(text)) {
-        fitMode = 'pair-context'
-      } else if (engineProfile.preferPrefixWidthsForBreakableRuns) {
-        fitMode = 'segment-prefixes'
-      }
-      const fitAdvances = getSegmentBreakableFitAdvances(
-        text,
-        textMetrics,
-        cache,
-        emojiCorrection,
-        fitMode,
-      )
-      const preferredBreaks =
-        fitAdvances === null || wordBreak === 'keep-all'
-          ? null
-          : getBreakablePreferredBreaks(text)
-      pushMeasuredSegment(
-        text,
-        width,
-        lineEndFitAdvance,
-        lineEndPaintAdvance,
-        kind,
-        start,
-        fitAdvances,
-        preferredBreaks,
-        spacingGraphemeCount,
-      )
-      return
-    }
-
-    pushMeasuredSegment(
-      text,
-      width,
-      lineEndFitAdvance,
-      lineEndPaintAdvance,
-      kind,
-      start,
-      null,
-      null,
-      spacingGraphemeCount,
-    )
-  }
-
-  for (let mi = 0; mi < analysis.len; mi++) {
-    preparedStartByAnalysisIndex[mi] = widths.length
-    const segText = analysis.texts[mi]!
-    const segWordLike = analysis.isWordLike[mi]!
-    const segKind = analysis.kinds[mi]!
-    const segStart = analysis.starts[mi]!
-
-    if (segKind === 'soft-hyphen') {
-      pushMeasuredSegment(
-        segText,
-        0,
-        discretionaryHyphenWidth,
-        discretionaryHyphenWidth,
-        segKind,
-        segStart,
-        null,
-        null,
-        0,
-      )
-      continue
-    }
-
-    if (segKind === 'hard-break') {
-      pushMeasuredSegment(segText, 0, 0, 0, segKind, segStart, null, null, 0)
-      continue
-    }
-
-    if (segKind === 'tab') {
-      pushMeasuredSegment(
-        segText,
-        0,
-        0,
-        0,
-        segKind,
-        segStart,
-        null,
-        null,
-        hasLetterSpacing ? countRenderedSpacingGraphemes(segText, segKind) : 0,
-      )
-      continue
-    }
-
-    const segMetrics = getSegmentMetrics(segText, cache)
-
-    if (segKind === 'text' && segMetrics.containsCJK) {
-      const baseUnits = buildBaseCjkUnits(segText, engineProfile)
-      const measuredUnits = wordBreak === 'keep-all'
-        ? mergeKeepAllTextUnits(segText, baseUnits, engineProfile.breakKeepAllAfterPunctuation)
-        : baseUnits
-
-      for (let i = 0; i < measuredUnits.length; i++) {
-        const unit = measuredUnits[i]!
-        pushMeasuredTextSegment(
-          unit.text,
-          'text',
-          segStart + unit.start,
-          segWordLike,
-          wordBreak === 'keep-all' || !isCJK(unit.text),
-        )
-      }
-      continue
-    }
-
-    pushMeasuredTextSegment(segText, segKind, segStart, segWordLike, true)
-  }
-
-  const chunks = mapAnalysisChunksToPreparedChunks(analysis.chunks, preparedStartByAnalysisIndex, widths.length)
-  const segLevels = segStarts === null ? null : computeSegmentLevels(analysis.normalized, segStarts)
-  if (segments !== null) {
-    return {
-      widths,
-      lineEndFitAdvances,
-      lineEndPaintAdvances,
-      kinds,
-      simpleLineWalkFastPath,
-      segLevels,
-      breakableFitAdvances,
-      breakablePreferredBreaks,
-      letterSpacing,
-      spacingGraphemeCounts,
-      discretionaryHyphenWidth,
-      tabStopAdvance,
-      chunks,
-      segments,
-    } as unknown as PreparedTextWithSegments
-  }
-  return {
-    widths,
-    lineEndFitAdvances,
-    lineEndPaintAdvances,
-    kinds,
-    simpleLineWalkFastPath,
-    segLevels,
-    breakableFitAdvances,
-    breakablePreferredBreaks,
-    letterSpacing,
-    spacingGraphemeCounts,
-    discretionaryHyphenWidth,
-    tabStopAdvance,
-    chunks,
-  } as unknown as InternalPreparedText
-}
-
-function mapAnalysisChunksToPreparedChunks(
-  chunks: AnalysisChunk[],
-  preparedStartByAnalysisIndex: number[],
-  preparedEndSegmentIndex: number,
-): PreparedLineChunk[] {
-  const preparedChunks: PreparedLineChunk[] = []
-  for (let i = 0; i < chunks.length; i++) {
-    const chunk = chunks[i]!
-    const startSegmentIndex =
-      chunk.startSegmentIndex < preparedStartByAnalysisIndex.length
-        ? preparedStartByAnalysisIndex[chunk.startSegmentIndex]!
-        : preparedEndSegmentIndex
-    const endSegmentIndex =
-      chunk.endSegmentIndex < preparedStartByAnalysisIndex.length
-        ? preparedStartByAnalysisIndex[chunk.endSegmentIndex]!
-        : preparedEndSegmentIndex
-    const consumedEndSegmentIndex =
-      chunk.consumedEndSegmentIndex < preparedStartByAnalysisIndex.length
-        ? preparedStartByAnalysisIndex[chunk.consumedEndSegmentIndex]!
-        : preparedEndSegmentIndex
-
-    preparedChunks.push({
-      startSegmentIndex,
-      endSegmentIndex,
-      consumedEndSegmentIndex,
-    })
-  }
-  return preparedChunks
-}
 
 function prepareInternal(
   text: string,
   font: string,
   includeSegments: boolean,
   options?: PrepareOptions,
-): InternalPreparedText | PreparedTextWithSegments {
+): InternalPreparedText {
   const wordBreak = options?.wordBreak ?? 'normal'
-  const letterSpacing = options?.letterSpacing ?? 0
-  const analysis = analyzeText(text, getEngineProfile(), options?.whiteSpace, wordBreak)
-  return measureAnalysis(analysis, font, includeSegments, wordBreak, letterSpacing)
+  const engineProfile = getEngineProfile()
+  const letterSpacing = readLetterSpacing(options?.letterSpacing, engineProfile)
+  // One language read: break rules and measurement both follow it.
+  const language = getPreparationLanguage(engineProfile)
+  const analysis = analyzeText(text, engineProfile, options?.whiteSpace, wordBreak, language)
+  return measureAnalysis(analysis, 0, analysis.flags.length, font, includeSegments, letterSpacing, engineProfile, language, true, null)
 }
 
 // Prepare text for layout. Segments the text, measures each segment via canvas,
@@ -671,14 +126,16 @@ function prepareInternal(
 // same PreparedText can be laid out at any maxWidth and lineHeight via layout().
 //
 // Steps:
-//   1. Normalize collapsible whitespace (CSS white-space: normal behavior)
-//   2. Segment via Intl.Segmenter (handles CJK, Thai, etc.)
-//   3. Merge punctuation into preceding word ("better." as one unit)
-//   4. Split CJK words into individual graphemes (per-character line breaks)
-//   5. Measure each segment via canvas measureText, cache by (segment, font)
-//   6. Pre-measure graphemes of long words (for overflow-wrap: break-word)
-//   7. Correct emoji canvas inflation (auto-detected per font size)
-//   8. Optionally compute rich-path bidi metadata for custom renderers
+//   1. Normalize white space as white-space: normal or pre-wrap does
+//   2. Find break opportunities with the engine's own line-break scan
+//   3. Split the text into segments between them ("better." as one unit)
+//   4. Measure each segment via canvas measureText, cache by (segment, font).
+//      WebKit measures a word with the space after it
+//   5. Measure where each text segment of two or more graphemes can break under
+//      overflow-wrap: break-word: by graphemes, pairs or prefixes, per engine
+//   6. Correct emoji canvas inflation (probed once per font)
+//   7. Record what changes at a line's edges: Blink's halts of CJK punctuation,
+//      U+3000 hangs, and how much narrower a soft hyphen's neighbors measure joined
 export function prepare(text: string, font: string, options?: PrepareOptions): PreparedText {
   return prepareInternal(text, font, false, options) as PreparedText
 }
@@ -686,7 +143,12 @@ export function prepare(text: string, font: string, options?: PrepareOptions): P
 // Rich variant used by callers that need enough information to render the
 // laid-out lines themselves.
 export function prepareWithSegments(text: string, font: string, options?: PrepareOptions): PreparedTextWithSegments {
-  return prepareInternal(text, font, true, options) as PreparedTextWithSegments
+  const prepared = prepareInternal(text, font, true, options) as InternalPreparedTextWithSegments
+  // Each segment's kind by name, from its flags.
+  const kinds: SegmentBreakKind[] = []
+  for (let i = 0; i < prepared.segmentFlags.length; i++) kinds.push(SEGMENT_KINDS[prepared.segmentFlags[i]! & KIND_BITS]!)
+  prepared.kinds = kinds
+  return prepared
 }
 
 function getInternalPrepared(prepared: PreparedText): InternalPreparedText {
@@ -695,24 +157,23 @@ function getInternalPrepared(prepared: PreparedText): InternalPreparedText {
 
 // Layout prepared text at a given max width and caller-provided lineHeight.
 // Pure arithmetic on cached widths — no canvas calls, no DOM reads, no string
-// operations, no allocations.
-// ~0.0002ms per text block. Call on every resize.
-//
-// Line breaking rules (matching CSS white-space: normal + overflow-wrap: break-word):
-//   - Break before any non-space segment that would overflow the line
-//   - Trailing whitespace hangs past the line edge (doesn't trigger breaks)
-//   - Segments wider than maxWidth are broken at grapheme boundaries
+// operations, and no per-line allocations. Call on every resize. Lines break
+// where the engine's page breaks them, under the CSS the README lists
+// (README.md, Caveats).
 export function layout(prepared: PreparedText, maxWidth: number, lineHeight: number): LayoutResult {
-  // Keep the resize hot path specialized. `layoutWithLines()` shares the same
-  // break semantics but also tracks line ranges; the extra bookkeeping is too
-  // expensive to pay on every hot-path `layout()` call.
-  const lineCount = countPreparedLines(getInternalPrepared(prepared), maxWidth)
+  // The resize hot path counts the same lines as `layoutWithLines()` without
+  // building line ranges or text.
+  const lineCount = countPreparedLines(getInternalPrepared(prepared), normalizeMaxWidth(maxWidth))
   return { lineCount, height: lineCount * lineHeight }
 }
 
+// Reported widths are clamped at zero wherever a line is built. A line's
+// advance can be negative: the rest of a word after an emergency break can
+// hold only invisible characters and the word's kerning with a following
+// space, and letter spacing can be strongly negative. Line breaking keeps the
+// signed advance.
 function createLayoutLine(
   prepared: PreparedTextWithSegments,
-  cache: Map<number, string[]>,
   width: number,
   startSegmentIndex: number,
   startGraphemeIndex: number,
@@ -721,14 +182,13 @@ function createLayoutLine(
 ): LayoutLine {
   return {
     text: buildLineTextFromRange(
-      prepared,
-      cache,
+      prepared as InternalPreparedTextWithSegments,
       startSegmentIndex,
       startGraphemeIndex,
       endSegmentIndex,
       endGraphemeIndex,
     ),
-    width,
+    width: Math.max(0, width),
     start: {
       segmentIndex: startSegmentIndex,
       graphemeIndex: startGraphemeIndex,
@@ -748,7 +208,7 @@ function createLayoutLineRange(
   endGraphemeIndex: number,
 ): LayoutLineRange {
   return {
-    width,
+    width: Math.max(0, width),
     start: {
       segmentIndex: startSegmentIndex,
       graphemeIndex: startGraphemeIndex,
@@ -766,7 +226,6 @@ export function materializeLineRange(
 ): LayoutLine {
   return createLayoutLine(
     prepared,
-    getLineTextCache(prepared),
     line.width,
     line.start.segmentIndex,
     line.start.graphemeIndex,
@@ -777,16 +236,17 @@ export function materializeLineRange(
 
 // Batch low-level line-range pass. This is the non-materializing counterpart
 // to layoutWithLines(), useful for shrinkwrap and other aggregate stats work.
+// It, measureLineStats(), measureNaturalWidth() and layoutNextLineRange() return
+// widths and cursors and no text, from the line-break data layout() reads, so they
+// take a prepare() handle as well (RESEARCH.md, Decisions Log, 2026-10-06).
 export function walkLineRanges(
-  prepared: PreparedTextWithSegments,
+  prepared: PreparedText,
   maxWidth: number,
   onLine: (line: LayoutLineRange) => void,
 ): number {
-  if (prepared.widths.length === 0) return 0
-
   return walkPreparedLinesRaw(
     getInternalPrepared(prepared),
-    maxWidth,
+    normalizeMaxWidth(maxWidth),
     (width, startSegmentIndex, startGraphemeIndex, endSegmentIndex, endGraphemeIndex) => {
       onLine(createLayoutLineRange(
         width,
@@ -800,77 +260,77 @@ export function walkLineRanges(
 }
 
 export function measureLineStats(
-  prepared: PreparedTextWithSegments,
+  prepared: PreparedText,
   maxWidth: number,
 ): LineStats {
-  return measurePreparedLineGeometry(getInternalPrepared(prepared), maxWidth)
+  const stats = { lineCount: 0, maxLineWidth: 0 }
+  walkPreparedLinesRaw(getInternalPrepared(prepared), normalizeMaxWidth(maxWidth), undefined, stats)
+  return stats
 }
 
 // Intrinsic-width helper for rich/userland layout work. This asks "how wide is
 // the prepared text when container width is not the thing forcing wraps?".
 // Explicit hard breaks still count, so this returns the widest forced line.
-export function measureNaturalWidth(prepared: PreparedTextWithSegments): number {
-  let maxWidth = 0
-  walkPreparedLinesRaw(getInternalPrepared(prepared), Number.POSITIVE_INFINITY, width => {
-    if (width > maxWidth) maxWidth = width
-  })
-  return maxWidth
+export function measureNaturalWidth(prepared: PreparedText): number {
+  return measureLineStats(prepared, Number.POSITIVE_INFINITY).maxLineWidth
 }
 
+// Where a line stream starts without a `start`: the text's first line.
+const TEXT_START_CURSOR: LayoutCursor = { segmentIndex: 0, graphemeIndex: 0 }
+
+// Steps one streamed line from `start` into the result's cursors: the
+// normalized line start and the line end. Returns the reported width, or null
+// after the last line.
+function stepNextLine(
+  prepared: PreparedText,
+  maxWidth: number,
+  start: LayoutCursor,
+  lineStart: LayoutCursor,
+  lineEnd: LayoutCursor,
+): number | null {
+  const internal = getInternalPrepared(prepared)
+  lineEnd.segmentIndex = start.segmentIndex
+  lineEnd.graphemeIndex = start.graphemeIndex
+  if (!normalizePreparedLineStart(internal, lineEnd)) return null
+
+  lineStart.segmentIndex = lineEnd.segmentIndex
+  lineStart.graphemeIndex = lineEnd.graphemeIndex
+  const width = stepPreparedLineGeometryFromStart(internal, lineEnd, maxWidth)
+  return width === null ? null : Math.max(0, width)
+}
+
+// The line streams take the width before the cursor, as layoutNextRichInlineLineRange()
+// does, and start at the text's first line without one: pass each line's `end` back
+// for the next.
 export function layoutNextLine(
   prepared: PreparedTextWithSegments,
-  start: LayoutCursor,
   maxWidth: number,
+  start: LayoutCursor = TEXT_START_CURSOR,
 ): LayoutLine | null {
-  const internal = getInternalPrepared(prepared)
-  const end = {
-    segmentIndex: start.segmentIndex,
-    graphemeIndex: start.graphemeIndex,
-  }
-  const chunkIndex = normalizePreparedLineStart(internal, end)
-  if (chunkIndex < 0) return null
-
-  const lineStartSegmentIndex = end.segmentIndex
-  const lineStartGraphemeIndex = end.graphemeIndex
-  const width = stepPreparedLineGeometryFromChunk(internal, end, chunkIndex, maxWidth)
+  const lineStart = { segmentIndex: 0, graphemeIndex: 0 }
+  const end = { segmentIndex: 0, graphemeIndex: 0 }
+  const width = stepNextLine(prepared, maxWidth, start, lineStart, end)
   if (width === null) return null
 
-  return createLayoutLine(
-    prepared,
-    getLineTextCache(prepared),
-    width,
-    lineStartSegmentIndex,
-    lineStartGraphemeIndex,
+  const text = buildLineTextFromRange(
+    prepared as InternalPreparedTextWithSegments,
+    lineStart.segmentIndex,
+    lineStart.graphemeIndex,
     end.segmentIndex,
     end.graphemeIndex,
   )
+  return { text, width, start: lineStart, end }
 }
 
 export function layoutNextLineRange(
-  prepared: PreparedTextWithSegments,
-  start: LayoutCursor,
+  prepared: PreparedText,
   maxWidth: number,
+  start: LayoutCursor = TEXT_START_CURSOR,
 ): LayoutLineRange | null {
-  const internal = getInternalPrepared(prepared)
-  const end = {
-    segmentIndex: start.segmentIndex,
-    graphemeIndex: start.graphemeIndex,
-  }
-  const chunkIndex = normalizePreparedLineStart(internal, end)
-  if (chunkIndex < 0) return null
-
-  const lineStartSegmentIndex = end.segmentIndex
-  const lineStartGraphemeIndex = end.graphemeIndex
-  const width = stepPreparedLineGeometryFromChunk(internal, end, chunkIndex, maxWidth)
-  if (width === null) return null
-
-  return createLayoutLineRange(
-    width,
-    lineStartSegmentIndex,
-    lineStartGraphemeIndex,
-    end.segmentIndex,
-    end.graphemeIndex,
-  )
+  const lineStart = { segmentIndex: 0, graphemeIndex: 0 }
+  const end = { segmentIndex: 0, graphemeIndex: 0 }
+  const width = stepNextLine(prepared, maxWidth, start, lineStart, end)
+  return width === null ? null : { width, start: lineStart, end }
 }
 
 // Rich layout API for callers that want the actual line contents and widths.
@@ -879,16 +339,12 @@ export function layoutNextLineRange(
 // resize hot path.
 export function layoutWithLines(prepared: PreparedTextWithSegments, maxWidth: number, lineHeight: number): LayoutLinesResult {
   const lines: LayoutLine[] = []
-  if (prepared.widths.length === 0) return { lineCount: 0, height: 0, lines }
-
-  const graphemeCache = getLineTextCache(prepared)
   const lineCount = walkPreparedLinesRaw(
     getInternalPrepared(prepared),
-    maxWidth,
+    normalizeMaxWidth(maxWidth),
     (width, startSegmentIndex, startGraphemeIndex, endSegmentIndex, endGraphemeIndex) => {
       lines.push(createLayoutLine(
         prepared,
-        graphemeCache,
         width,
         startSegmentIndex,
         startGraphemeIndex,
@@ -902,13 +358,15 @@ export function layoutWithLines(prepared: PreparedTextWithSegments, maxWidth: nu
 }
 
 export function clearCache(): void {
-  clearAnalysisCaches()
-  sharedGraphemeSegmenter = null
-  clearLineTextCaches()
+  clearWordSegmenter()
   clearMeasurementCaches()
 }
 
+// Sets the language later preparation breaks and measures under in place of
+// `<html lang>`, which a worker doesn't have; an empty one is a page's without a
+// language. Without a locale, preparation reads `<html lang>` again. Prepared
+// handles keep theirs (RESEARCH.md, Decisions Log, 2026-09-26).
 export function setLocale(locale?: string): void {
-  setAnalysisLocale(locale)
+  setLocaleLanguage(locale)
   clearCache()
 }

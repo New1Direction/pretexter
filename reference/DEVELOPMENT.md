@@ -1,122 +1,36 @@
-## Development Setup
+# Development
 
-Install once:
+Commands are in `package.json` and the header of `harness/cli.ts`; the harness and the bench are in [harness/README.md](harness/README.md).
 
-```sh
-bun install
-```
+## Setup And Checks
 
-### Day-To-Day
+Run `bun install` in a fresh checkout or worktree. `bun test --parallel` runs the unit tests, the harness's offline tests and the doc citation check, and `bun run check` the type check, lint, unused-code check and a check that the generated tables match their sources; both run without a browser. The type check runs twice: over the repository, then over `src/` alone under the settings the package is built with (`tsconfig.build.json`), where an import without its `.js` extension, one ending in `.ts` and a Node or Bun global are errors. The browser harness needs pinned browser copies and webkit-host built first ([harness/README.md](harness/README.md), Setup).
 
-- `bun start` — stable local page server at <http://localhost:3000>
-- `bun run start:windows` — Windows-friendly fallback without automatic port cleanup
-- `bun run check` — typecheck, lint, and dead-code scan (`knip`)
-- `bun test` — small durable invariant suite
+## The Demo Server
 
-### Packaging And Release Confidence
+`bun start` listens on every network interface, not only localhost, so a phone on the same Wi-Fi can open the demos; a PR binding it to localhost was closed for that (#114). It first kills whatever listens on port 3000, so a server left running from before can't hold the port.
 
-- `bun run build:package` — emit `dist/` for the published ESM package
-- `bun run package-smoke-test` — pack the tarball and verify temporary JS + TS consumers
-- `bun run site:build` — build the static demo site into `site/`
-- `bun run generate:bidi-data` — refresh the checked-in simplified Unicode bidi ranges
+## Engine Data
 
-`prepack` also rebuilds `dist/` through plain `tsc`, so keep runtime `.js` specifiers honest in source imports.
+The break and grapheme tables (`src/generated/engine-break-data.ts`) are refreshed by hand, never in a build step: each must be the copy one browser build ships, and copies drift (Chromium 147's `line_normal.brk` differs from 153's on 239 code points, 2026-09-16). `bun harness repin` says when a browser no longer holds the files of `scripts/engine-data/` that its `sources.json` lists, the engines' compiled rules and ICU's two property sources; then refresh that folder as the header of `scripts/generate-engine-break-data.ts` describes, run `bun run generate:engine-break-data`, then the grapheme check. The script classes in the same module (which scripts a character is in, and the bracket pairs, for Blink's script runs) come from two of ICU's C sources, whose arrays a browser compiles into its binary: `repin chrome` and `repin firefox` look for each array's bytes there, since Firefox's ICU holds the same two files and its profile reads the same classes. `repin` looks for no other file of that folder. The two pair tables (`break_iterator_data_inline_header.h`, which Chromium's build generates, and WebKit's `BreakablePositions.cpp`) have to be read again in the engine's source at each new build, as any fact read in source does (RESEARCH.md, Engine Facts): one that changed shows at a repin only where a recorded case holds the pair (ENGINE_FOLLOWUPS.md, Harness debt). Firefox's `properties.json` isn't looked for either, but the property arrays `repin firefox` finds hold the values it was compared with (the generator's header). The generator checks what it writes by unpacking it with `src/line-breaks.ts`, which imports the generated module, so it runs only while the module on disk loads with every export the library imports. A refresh of the data needs nothing more. A change to the module's exports goes in two steps, the generator's output first, run once, then the library's import; and a module that doesn't load, deleted or left with conflict markers by a merge, is restored from git before the generator runs. On macOS `bun test` also runs the port and the tables against the system's ICU, the one Safari runs, with no browser (`harness/icu.test.ts`): that is what stands in for a byte check of libicucore's two dumps, `locales.json` and `quotation.json`, in the locales the test lists. Safari's generic-family table (`src/generated/webkit-generic-families.ts`: which font each generic family, such as `sans-serif`, names under each page language) comes from Core Text's answers dumped on one macOS and iOS release (`scripts/generate-webkit-generic-families.ts`, run by `bun run generate:webkit-generic-families`, says how they were taken); nothing checks it against a newer macOS or iOS but a new dump.
 
-### Browser Accuracy And Benchmarking
+The engine files stay checked in so the tables rebuild offline, and so does the 30 MB behavior catalog (`harness/cases/catalog.ndjson`): its widths came from bisecting in the browsers, so it can't be made again offline, and deleting it wouldn't shrink the repository, since git history keeps it.
 
-- `bun run accuracy-check` — Chrome browser sweep
-- `bun run accuracy-check:safari`
-- `bun run accuracy-check:firefox`
-- `bun run accuracy-snapshot` — refresh `accuracy/chrome.json`
-- `bun run accuracy-snapshot:safari`
-- `bun run accuracy-snapshot:firefox`
-- `bun run benchmark-check` — Chrome benchmark snapshot; default is the median of 3 full page runs, use `--runs=1` for a quick local check
-- `bun run benchmark-check:safari`
-- `bun run pre-wrap-check` — compact batched browser oracle for `{ whiteSpace: 'pre-wrap' }`
-- `bun run keep-all-check` — compact batched browser oracle for `{ wordBreak: 'keep-all' }`, including mixed-script no-space canaries
-- `bun run symbol-check` — compact batched Chrome + Safari oracle for no-space symbol runs inside long words
-- `bun run letter-spacing-check` — compact batched browser oracle for `{ letterSpacing }`, using one posted-report probe per browser and covering narrow wraps, combining marks, bidi, CJK, emoji, digits, RTL punctuation, `pre-wrap`, and soft hyphens
-- `bun run letter-spacing-snapshot` — refresh `accuracy/letter-spacing.json` from the Chrome + Safari compact `{ letterSpacing }` oracle
-- `bun run probe-check` — smaller browser probe/diagnostic entrypoint
-- `bun run probe-check:safari`
-  On a first-break mismatch, probe output now includes a small break trace.
-  `sN:gM` means segment/grapheme position, `unit` is that unit's width, `fit` is the cumulative fitted width from the current line start, and `[ours]` / `[browser]` mark the competing break boundaries.
-  For Safari URL/query misses or other extractor-sensitive cases, cross-check `--method=span` before changing the engine.
+### Grapheme Check
 
-### Corpus Tooling
+After a grapheme table changes, compare `src/graphemes.ts` with `Intl.Segmenter` in Chrome, Firefox and webkit-host (the harness's background app on the system WebKit that Safari runs); the headers in `scripts/grapheme-check/` have the commands.
 
-- `bun run corpus-check` — diagnose one corpus at one or a few widths
-- `bun run corpus-check:safari`
-- `bun run corpus-sweep` — maintained Chrome `step=10` corpus width sweep
-- `bun run corpus-sweep:safari` — maintained Safari `step=10` corpus width sweep
-- `bun run corpus-font-matrix` — same corpus under alternate fonts
-- `bun run corpus-font-matrix:safari`
-- `bun run corpus-taxonomy` — classify a mismatch field into steering buckets
-- `bun run corpus-status` — rebuild `corpora/dashboard.json`
-- `bun run corpus-status:refresh` — refresh Chrome and Safari `step=10` sweeps, then the corpus dashboard
+## Releasing
 
-### Status Dashboards
+The figures a release states are measured on the release commit: none is kept up to date between releases.
 
-- `bun run status-dashboard` — rebuild `status/dashboard.json`
+1. Run `bun run package-smoke-test`, the only check that packs and imports the built package.
+2. Read CHANGELOG.md's Unreleased section as a user of the last release would. Fold an entry that fixes or speeds up something only an unreleased main had into the entry that brought it (as #386 and #419 went into #381's). Check each entry against the last release: by running both builds on a stand-in Canvas; for an entry on types, by compiling against both builds' declarations; for kerning, real fonts and emoji, by the entry's pull request and the old code.
+3. State speed once, from a foreground bench against the last release: `bun harness bench <its tag> --foreground --sessions=3` (installed Safari and focused windows, one at a time, where the bench a change runs is side by side in background windows; [harness/README.md](harness/README.md), Bench). Correct the changelog's speed entry from it, the browser versions and the machine it names too. Time Chrome a group of rows at a time (`--browser=chrome --rows=new,seen`, then `rich,resize,lines`, `worst` and `fresh`): in one run of every row against 0.0.9 its processes held 6,232 MB, past the harness's 6,144 MB bound, and its session failed (2026-10-05). The `worst` group alone sits at that bound against 0.0.9: of the three sessions it started on 2026-10-13 two failed, at 6,160 and 6,185 MB, after which the bench starts no further one, and the group's figures are then those of the sessions that completed, one that day, which the bench prints as a hypothesis. The speed entry's milliseconds are read from the fresh-page table, the candidate's medians less base's: loading is its compile and run columns added, the first text its first batch and the text after that its second, a batch's time being its µs a unit times its units (`FRESH_UNITS`, `harness/bench/run.ts`). Its two sentences on rich inline are the rows `rich | chat` and `rich | chat-styled`. The bench has no row for the entry's label figures by language, since it times the labels of 35 languages mixed (`new | labels new`): time each language's labels alone against two copies of the last release (RESEARCH.md, Break Opportunities From Engine Data; the script isn't in the repository), or state the label sentence without figures.
+4. Measure the sizes the changelog names: each entry point's bundle (`bun build src/layout.ts --minify`, then `gzip -9`) and the npm package (`npm pack --dry-run`).
 
-## Useful Pages
-
-The ones worth keeping in your muscle memory:
-
-- `/demos/index`
-- `/demos/bubbles`
-- `/demos/dynamic-layout`
-- `/demos/editorial-engine`
-- `/demos/justification-comparison`
-- `/demos/markdown-chat`
-- `/demos/rich-note`
-- `/accuracy`
-- `/benchmark`
-- `/corpus`
-
-## Current Sources Of Truth
-
-Use these for the current checked-in picture:
-
-- [STATUS.md](STATUS.md) — short pointer doc for the main browser accuracy + benchmark snapshots
-- [status/dashboard.json](status/dashboard.json) — machine-readable main dashboard
-- [accuracy/chrome.json](accuracy/chrome.json), [accuracy/safari.json](accuracy/safari.json), [accuracy/firefox.json](accuracy/firefox.json) — raw browser accuracy rows
-- [accuracy/letter-spacing.json](accuracy/letter-spacing.json) — compact Chrome + Safari `{ letterSpacing }` oracle snapshot
-- [benchmarks/chrome.json](benchmarks/chrome.json), [benchmarks/safari.json](benchmarks/safari.json) — raw benchmark snapshots
-- [corpora/STATUS.md](corpora/STATUS.md) — short pointer doc for long-form corpora
-- [corpora/dashboard.json](corpora/dashboard.json) — machine-readable corpus dashboard
-- [corpora/chrome-step10.json](corpora/chrome-step10.json), [corpora/safari-step10.json](corpora/safari-step10.json) — checked-in browser `step=10` corpus sweep snapshots
-- [RESEARCH.md](RESEARCH.md) — the exploration log and the durable conclusions behind the current model
+Every push to `main` publishes the demo site (`.github/workflows/pages.yml`).
 
 ## Deep Profiling
 
-For one-off performance and memory work, start in a real browser.
-
-Preferred loop:
-
-1. Start the normal page server with `bun start`.
-2. Launch an isolated Chrome with:
-   - `--remote-debugging-port=9222`
-   - a throwaway `--user-data-dir`
-   - background throttling disabled if the run is interactive
-3. Connect over Chrome DevTools or CDP.
-4. Use a tiny dedicated repro page before profiling the full benchmark page.
-5. Ask the questions in this order:
-   - Is this a benchmark regression?
-   - Where is the CPU time going?
-   - Is this allocation churn?
-   - Is anything still retained after GC?
-
-Use the right tool for each question:
-
-- Throughput / regression:
-  - [pages/benchmark.ts](pages/benchmark.ts)
-  - or a tiny dedicated stress page when the issue is narrower than the whole benchmark harness
-- CPU hotspots:
-  - Chrome CPU profiler or performance trace
-- Allocation churn:
-  - Chrome heap sampling during the workload
-- Retained memory:
-  - force GC, take a before heapsnapshot, run the workload, force GC again, take an after heapsnapshot, and diff what survives
-
-A pure Bun/Node microbenchmark is still useful for cheap hypothesis checks, but it is not the final answer when the question is browser behavior.
+Bun and Node microbenchmarks suit quick experiments; browser behavior needs browser measurements. For an algorithmic change, grow the text and its segments, forced lines and rich items (repeated punctuation, Arabic joins, CJK keep-all, long hyphenated URLs, whitespace runs), and count visited boundaries and submitted Canvas text with cold caches before trusting a timing: doubling an input should not quadruple repeated work ([RESEARCH.md](RESEARCH.md), Keeping Work Bounded).

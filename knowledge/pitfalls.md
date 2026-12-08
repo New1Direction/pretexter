@@ -150,7 +150,7 @@ const { height } = layout(prepared, 200, 18) // layout() never takes spacing
 
 ## missing-intl-segmenter — No Intl.Segmenter / Canvas 2D feature guard for unsupported runtimes
 
-The runtime requires `Intl.Segmenter` and Canvas 2D text measurement. On a runtime lacking them (older browsers, SSR/Node), `prepare()` throws instead of degrading.
+Canvas 2D measurement and Unicode property escapes are required. Intl.Segmenter is required for Southeast Asian scripts without spaces. A conservative feature guard is useful when supporting older runtimes.
 
 ❌ Bad — prepares unconditionally, including during SSR:
 
@@ -207,7 +207,7 @@ const boxHeight = Math.max(1, lineCount) * lineHeight
 
 ## prepare-vs-preparewithsegments-misuse — Mixing up prepare() and prepareWithSegments()
 
-`prepare()` returns the opaque fast-path handle for `layout()` only; it does not carry the segment data the range/cursor/line APIs read. Conversely, using `prepareWithSegments()` just for `layout()` builds richer structure for no benefit.
+Pretext 1.x accepts the opaque handle from `prepare()` for layout, range walking, natural width and stats. Only line-text materialization requires `prepareWithSegments()`. Iterators take width before the optional cursor.
 
 ❌ Bad — fast-path handle fed to a manual-layout API:
 

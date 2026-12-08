@@ -101,6 +101,6 @@ function clusterBoxes(text: string, fontCss: string): DOMRect[] {
 - For TRUE per-glyph shaping (glyph IDs, ligatures, complex scripts, font-unit advances via `harfbuzzjs` / `fontkit` / `opentype.js`): see `harfbuzz-shaping.md`.
 - For turning per-glyph positions into a WebGL/SDF text atlas (you supply positions from a shaper or per-glyph measurement — pretext gives line-level extents only): see `webgl-sdf-text.md`.
 - For vertical writing-mode advances (exact `vert`/`vrt2` metrics need a shaper; `placeRuns` only approximates by stacking lines as columns, see `../../lib/place-runs.ts`): see `vertical-cjk.md`.
-- For ordering RTL/bidi runs you laid out yourself with `segLevels` (run direction, not pixel offsets): see `rtl-arabic.md`.
+- For ordering RTL/bidi runs you laid out yourself with Pretext 1.0 does not expose bidi levels.md`.
 - For placing whole lines into a box and rendering them, the line-level path is `makeLayoutBox` (`../../lib/layout-box.ts`) feeding `runsToSVG` / `renderRunsToCanvas` / `renderRunsToDOM` (`../../lib/render.ts`); full API in `../api.md`.
 - Pitfalls: `system-ui-unsafe`, `variable-font-axis-not-in-font-string`, `font-not-synced-to-css`, `letterspacing-not-synced`, `missing-intl-segmenter`.

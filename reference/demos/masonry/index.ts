@@ -61,7 +61,9 @@ function computeLayout(windowWidth: number): LayoutState {
   } else {
     const minColWidth = 100 + windowWidth * 0.1
     colCount = Math.max(2, Math.floor((windowWidth + gap) / (minColWidth + gap)))
-    colWidth = Math.min(maxColWidth, (windowWidth - (colCount + 1) * gap) / colCount)
+    // A share of the window, rounded down to a quarter pixel: browsers round a width to their layout
+    // unit, so the card would otherwise be narrower than the width its text was laid out in.
+    colWidth = Math.min(maxColWidth, Math.floor((windowWidth - (colCount + 1) * gap) / colCount * 4) / 4)
   }
   const textWidth = colWidth - cardPadding * 2
   const contentWidth = colCount * colWidth + (colCount - 1) * gap
@@ -104,6 +106,9 @@ function getOrCreateCardNode(cardIndex: number): HTMLDivElement {
 
   const node = document.createElement('div')
   node.className = 'card'
+  node.style.font = font
+  node.style.lineHeight = `${lineHeight}px`
+  node.style.padding = `${cardPadding}px`
   node.textContent = st.cards[cardIndex]!.text
   domCache.container.appendChild(node)
   domCache.cards[cardIndex] = node
@@ -125,10 +130,14 @@ function scheduleRender() {
 
 function render() {
   // --- DOM reads ---
-  const windowWidth = document.documentElement.clientWidth
+  // body.clientWidth leaves out the scrollbar gutter. Chrome's documentElement.clientWidth includes
+  // the gutter while the page doesn't overflow, as before the first render.
+  const windowWidth = document.body.clientWidth
   const windowHeight = document.documentElement.clientHeight
   const scrollTop = window.scrollY
 
+  // Every card is laid out again on every frame, scroll frames included: the immediate-mode rule applied
+  // (RESEARCH.md, Demos And The Chat), and it shows what layout() costs.
   const layoutState = computeLayout(windowWidth)
   domCache.container.style.height = `${layoutState.contentHeight}px`
 

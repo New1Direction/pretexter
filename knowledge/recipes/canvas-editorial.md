@@ -42,7 +42,7 @@ for (let i = 0; i < lines.length; i++) {
 - This is the discipline that makes it cheap: `prepareWithSegments()` runs once (cold path); `layoutWithLines()` is the line-producing path you rerun when `MAX_WIDTH` changes (e.g. canvas resize). Do not re-prepare on resize (pitfall `rerun-prepare-on-resize`).
 - Runtime needs `Intl.Segmenter` and Canvas 2D `measureText` to exist (pitfall `missing-intl-segmenter`). The `await document.fonts.ready` guard ensures the web font is active before any measurement, so canvas does not measure a fallback face it will not paint.
 
-**Escalation — when each line needs a different width:** `layoutWithLines()` assumes one fixed `maxWidth` for every line. If lines must vary (text flowing around a drop cap, a floated image, or a moving obstacle), step the paragraph one line at a time instead. Seed a `LayoutCursor`, call `layoutNextLine(prepared, cursor, widthForThisRow)` per row, draw `line.text`, then advance `cursor = line.end`; stop when it returns `null`:
+**Escalation — when each line needs a different width:** `layoutWithLines()` assumes one fixed `maxWidth` for every line. If lines must vary (text flowing around a drop cap, a floated image, or a moving obstacle), step the paragraph one line at a time instead. Seed a `LayoutCursor`, call `layoutNextLine(prepared, widthForThisRow, cursor)` per row, draw `line.text`, then advance `cursor = line.end`; stop when it returns `null`:
 ```ts
 import { layoutNextLine, type LayoutCursor } from '@chenglou/pretext'
 
@@ -50,7 +50,7 @@ let cursor: LayoutCursor = { segmentIndex: 0, graphemeIndex: 0 }
 let y = 0
 while (true) {
   const width = y < imageBottom ? MAX_WIDTH - imageWidth : MAX_WIDTH
-  const line = layoutNextLine(prepared, cursor, width)
+  const line = layoutNextLine(prepared, width, cursor)
   if (line === null) break
   ctx.fillText(line.text, 0, y)
   cursor = line.end

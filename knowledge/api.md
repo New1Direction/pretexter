@@ -1,176 +1,79 @@
-# @chenglou/pretext — API reference
+# Pretext 1.0.0 — verified upstream API
 
-This is the canonical, exhaustive reference for the public API. Everything else in the knowledge layer verifies against this file. Signatures, type shapes, argument order, and defaults are transcribed directly from `src/layout.ts` and `src/rich-inline.ts`; do not add to them.
+This is generated from the pinned upstream README (tag `v1.0.0`, commit `4a98f37b1e5396a73197f17c13f3128c15d8c17c`). Do not hand-edit this file. See `reference/PROVENANCE.md` and `scripts/sync-upstream.mjs`.
 
-Two entrypoints exist:
+# Pretext
 
-- `@chenglou/pretext` — the core measurement and layout API (`prepare`, `prepareWithSegments`, `layout`, `layoutWithLines`, `walkLineRanges`, `measureLineStats`, `measureNaturalWidth`, `layoutNextLine`, `layoutNextLineRange`, `materializeLineRange`, `clearCache`, `setLocale`).
-- `@chenglou/pretext/rich-inline` — a narrow inline-flow helper (`prepareRichInline`, `layoutNextRichInlineLineRange`, `walkRichInlineLineRanges`, `materializeRichInlineLineRange`, `measureRichInlineStats`).
+Pure JavaScript/TypeScript library for multiline text measurement & layout. Fast, accurate & supports all the languages you didn't even know about. Allows rendering to DOM, Canvas and SVG.
 
-## The two-phase model
+Pretext side-steps the need for DOM measurements (e.g. `getBoundingClientRect`, `offsetHeight`), which trigger layout reflow, one of the most expensive operations in the browser. It implements its own text measurement logic, using the browsers' own font engine as ground truth (very AI-friendly iteration method).
 
-`prepare()` / `prepareWithSegments()` do the **one-time, horizontal-only** work: normalize whitespace, segment via `Intl.Segmenter`, apply glue/punctuation rules, and measure each segment with canvas `measureText`. They return an opaque handle. `layout()` / the line APIs are the **hot path**: pure arithmetic over the cached widths — no DOM reads, no canvas calls, no string work, no allocations on the hottest path.
+## Installation
 
-`lineHeight` is **not** a `prepare()` input. It is supplied at layout time (`layout()`, `layoutWithLines()`) because preparation is horizontal-only. See pitfall `prepare-does-horizontal-only`.
-
-Discipline that runs through the whole API:
-
-- Call `prepare()` **once** per (text, font, options); call `layout()` **many** times (e.g. once per resize). Rerunning `prepare()` on resize defeats its precomputation — pitfall `rerun-prepare-on-resize`.
-- `font`, `lineHeight`, and `letterSpacing` must stay in sync with the consuming CSS — pitfalls `font-not-synced-to-css`, `lineheight-not-synced`, `letterspacing-not-synced`.
-- `font` is the canvas shorthand (same string you would assign to `ctx.font`), e.g. `'16px Inter'` or `'500 17px Inter'`. Use a named font; `system-ui` is unsafe for accuracy on macOS — pitfall `system-ui-unsafe`.
-- The runtime requires `Intl.Segmenter` and Canvas 2D `measureText` — pitfall `missing-intl-segmenter`.
-
-Shared options object for both prepare functions:
-
-```ts
-type PrepareOptions = {
-  whiteSpace?: 'normal' | 'pre-wrap' // default 'normal'; 'pre-wrap' keeps spaces, \t tabs, and \n hard breaks visible
-  wordBreak?: 'normal' | 'keep-all'  // default 'normal'; 'keep-all' is the CSS word-break: keep-all mode
-  letterSpacing?: number             // default 0; CSS letter-spacing as a px value
-}
-
-type WordBreakMode = 'normal' | 'keep-all' // re-exported alias used by PrepareOptions.wordBreak
+```sh
+npm install @chenglou/pretext
 ```
 
-(`whiteSpace` accepts `'normal' | 'pre-wrap'`. Internally it is typed via a named `WhiteSpaceMode` alias, but — unlike `WordBreakMode` — that alias is **not** re-exported from `@chenglou/pretext`, so it is not importable as a public type.)
+## Demos
 
----
+The demos are exemplary API usage patterns we encourage you to read. They don't ship in the npm package, so clone the repo, run `bun install`, then `bun start`, and open <http://localhost:3000/demos> in your browser. On Windows, use `bun run start:windows`.
+Alternatively, see them live at [chenglou.me/pretext](https://chenglou.me/pretext/). Some more at [somnai-dreams.github.io/pretext-demos](https://somnai-dreams.github.io/pretext-demos/)
+Building a chat or another long list? [pages/demos/markdown-chat.md](https://github.com/chenglou/pretext/blob/main/pages/demos/markdown-chat.md) walks through the Markdown chat demo's patterns and when you can skip each.
 
-## Use case 1 — measure height without DOM (`prepare` / `layout`)
+## API
 
-The minimal path: get a paragraph's wrapped height and line count at a given width, with zero DOM reflow.
+Pretext serves 2 use cases:
+
+### 1. Measure a paragraph's height _without ever touching DOM_
 
 ```ts
 import { prepare, layout } from '@chenglou/pretext'
 
-const prepared = prepare('AGI 春天到了. بدأت الرحلة 🚀', '16px Inter')
-const { height, lineCount } = layout(prepared, 320, 20) // 320px max width, 20px line height
-// On resize: rerun ONLY layout(prepared, newWidth, 20)
+const prepared = prepare('AGI 春天到了. بدأت الرحلة 🚀‎', '16px Inter')
+const { height, lineCount } = layout(prepared, 320, 20) // pure arithmetic. No DOM layout & reflow!
 ```
 
-### `prepare`
+`prepare()` does the one-time work: normalize whitespace, segment the text at its break opportunities, measure the segments with canvas, and return an opaque handle. `layout()` is the cheap hot path after that: pure arithmetic over cached widths. Do not rerun `prepare()` for the same text, font and options; that'd defeat its precomputation. For example, on resize, only rerun `layout()`.
+
+To paint the text, give one element that `font`, the `line-height` and content `width` you passed to `layout()`, and `overflow-wrap: break-word`: the browser wraps it to the same lines. Text in several fonts or with padded pieces goes through the rich inline text API below, and is painted a line at a time.
+
+If you want textarea-like text where ordinary spaces, `\t` tabs, and `\n` hard breaks stay visible, pass `{ whiteSpace: 'pre-wrap' }` to `prepare()`:
 
 ```ts
-function prepare(text: string, font: string, options?: PrepareOptions): PreparedText
+const prepared = prepare(textareaValue, '16px Inter', { whiteSpace: 'pre-wrap' })
+const { height } = layout(prepared, textareaWidth, 20)
+// A <textarea> shows one more line than this when its value is empty or ends with \n
+
+// Long text edited live: prepare each paragraph apart, keeping its \n, and re-prepare only the one an edit touches
+const paragraphs = textareaValue.split(/(?<=\n)/).map(p => prepare(p, '16px Inter', { whiteSpace: 'pre-wrap' }))
+const lineCount = paragraphs.reduce((n, p) => n + layout(p, textareaWidth, 20).lineCount, 0)
 ```
 
-One-time text analysis + canvas-measurement pass. Returns an opaque `PreparedText` handle that is width- and lineHeight-independent: the same handle can be laid out at any `maxWidth` / `lineHeight`.
+Other `prepare()` options are `{ wordBreak: 'keep-all' }` for CSS-like `word-break: keep-all`, and `{ letterSpacing: n }` to match CSS `letter-spacing` (`n` is treated as a px value).
 
-**Use when:** you only need height / line count (the common occlusion, virtualization, overflow-check, layout-shift-prevention cases). This is the cheapest handle — it does not carry segment text. If you later need per-line text or cursors, use `prepareWithSegments()` instead (pitfall `prepare-vs-preparewithsegments-misuse`).
+The returned height is the crucial last piece for unlocking web UIs:
+- proper virtualization/occlusion without guesstimates & caching
+- fancy userland layouts: masonry, JS-driven flexbox-like implementations, nudging a few layout values without CSS hacks (imagine that), etc.
+- _development time_ verification (especially now with AI) that labels on e.g. buttons don't overflow to the next line, browser-free
+- prevent layout shift when new text loads and you wanna re-anchor the scroll position
 
-### `layout`
+The same `prepare()` handle also works with the APIs below that don't return text (`measureLineStats()`, `measureNaturalWidth()`, `walkLineRanges()`, `layoutNextLineRange()`), e.g. to shrink-wrap a chat bubble to its widest line.
 
-```ts
-function layout(prepared: PreparedText, maxWidth: number, lineHeight: number): LayoutResult
-```
+### 2. Lay out the paragraph lines manually yourself
 
-Lays out the prepared text at `maxWidth` and computes height as `lineCount * lineHeight`. Pure arithmetic over cached widths — the resize hot path. Break rules match CSS `white-space: normal` + `overflow-wrap: break-word`: break before any non-space segment that would overflow; trailing whitespace hangs past the line edge without forcing a break; segments wider than `maxWidth` break at grapheme boundaries.
+Switch out `prepare` with `prepareWithSegments` (the APIs that return a line's text need it: `layoutWithLines()`, `layoutNextLine()`, `materializeLineRange()`), then:
 
-**Use when:** every time the width (or `lineHeight`) changes. Never re-`prepare()` here.
-
-```ts
-type LayoutResult = {
-  lineCount: number // Number of wrapped lines, e.g. 3
-  height: number    // Total block height, e.g. lineCount * lineHeight = 57
-}
-```
-
-> Empty string: `layout()` on empty text returns `{ lineCount: 0, height: 0 }`. Browsers still size an empty block to one line-height, so clamp with `Math.max(1, lineCount) * lineHeight` if you need that behavior — pitfall `empty-string-height-clamp`.
-
-### `PreparedText`
-
-```ts
-type PreparedText = {
-  readonly [preparedTextBrand]: true // opaque brand; intentionally has no readable public fields
-}
-```
-
-Opaque fast-path handle. You pass it to `layout()` and nothing else (the line/range APIs require the richer `PreparedTextWithSegments`).
-
----
-
-## Use case 2 — manual line layout (`prepareWithSegments` + line/range APIs)
-
-Swap `prepare` for `prepareWithSegments` when you want to render lines yourself (canvas, SVG, WebGL, server-side), do shrink-wrap / balanced-text width search, or route lines one row at a time at varying widths.
-
-### `prepareWithSegments`
-
-```ts
-function prepareWithSegments(text: string, font: string, options?: PrepareOptions): PreparedTextWithSegments
-```
-
-Same analysis + measurement as `prepare()`, but returns the richer `PreparedTextWithSegments` handle carrying the segment stream needed by the range/cursor APIs and custom rendering.
-
-**Use when:** you need line text, line widths, line counts, cursors, natural width, or any of the manual-layout helpers below. Do not use it when plain height is all you need — pitfall `prepare-vs-preparewithsegments-misuse`.
-
-### `PreparedTextWithSegments`
-
-```ts
-type PreparedTextWithSegments = /* opaque PreparedText internals */ & {
-  segments: string[] // Segment text aligned with the parallel arrays, e.g. ['hello', ' ', 'world']
-}
-```
-
-`segments` is the public structural field. The handle also carries `segLevels` — simplified per-segment bidi metadata the README documents for custom bidi-aware rendering (line-breaking APIs never read it); depending on the published typings you may need a small cast to read it. The remaining parallel arrays (segment `widths`, `kinds`, …) are **internal representation** — do not depend on them; use the public `measure*` APIs instead (e.g. `measureNaturalWidth` for a single run's intrinsic advance). Note too that segment widths are canvas line-break widths, not exact glyph-position data for reconstructing Arabic / mixed-direction x-coordinates.
-
-### `layoutWithLines`
-
-```ts
-function layoutWithLines(
-  prepared: PreparedTextWithSegments,
-  maxWidth: number,
-  lineHeight: number,
-): LayoutLinesResult
-```
-
-High-level manual-layout API at a single fixed width. Same break decisions and `height` as `layout()`, but additionally materializes every line's text and width. Carries extra per-line bookkeeping, so keep it off the resize hot path.
-
-**Use when:** you have settled on a width and want to render every line (e.g. `ctx.fillText(lines[i].text, 0, i * lineHeight)`). Empty text returns `{ lineCount: 0, height: 0, lines: [] }`.
-
-```ts
-type LayoutLinesResult = LayoutResult & {
-  lines: LayoutLine[] // Per-line text/width pairs for custom rendering
-}
-```
+- `layoutWithLines()` gives you all the lines at a fixed width:
 
 ```ts
 import { prepareWithSegments, layoutWithLines } from '@chenglou/pretext'
 
 const prepared = prepareWithSegments('AGI 春天到了. بدأت الرحلة 🚀', '18px "Helvetica Neue"')
-const { lines } = layoutWithLines(prepared, 320, 26)
+const { lines } = layoutWithLines(prepared, 320, 26) // 320px max width, 26px line height
 for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i].text, 0, i * 26)
 ```
 
-### `measureLineStats`
-
-```ts
-function measureLineStats(prepared: PreparedTextWithSegments, maxWidth: number): LineStats
-```
-
-Returns only how many lines `maxWidth` produces and the widest line's width. Avoids line/string allocations.
-
-**Use when:** you want line count and/or widest width but not the line text — e.g. cheap overflow checks or a quick stat at one width.
-
-```ts
-type LineStats = {
-  lineCount: number    // Number of wrapped lines, e.g. 3
-  maxLineWidth: number // Widest wrapped line, e.g. 192.5
-}
-```
-
-### `walkLineRanges`
-
-```ts
-function walkLineRanges(
-  prepared: PreparedTextWithSegments,
-  maxWidth: number,
-  onLine: (line: LayoutLineRange) => void,
-): number
-```
-
-Low-level, non-materializing line pass: calls `onLine` once per line with its measured width and start/end cursors, **without** building line-text strings. Returns the line count. Returns `0` for empty prepared text.
-
-**Use when:** speculative width/height probing — e.g. binary-search a "nice" width by repeatedly calling `walkLineRanges` and checking the resulting line count, for message-bubble shrink-wrap or balanced text. After you find a satisfying width, call `layoutWithLines()` once to get the actual line text. Do not materialize ranges inside this loop — pitfall `materialize-in-hot-loop`.
+- `measureLineStats()` and `walkLineRanges()` give you line counts, widths and cursors without building the text strings:
 
 ```ts
 import { measureLineStats, walkLineRanges } from '@chenglou/pretext'
@@ -178,46 +81,12 @@ import { measureLineStats, walkLineRanges } from '@chenglou/pretext'
 const { lineCount, maxLineWidth } = measureLineStats(prepared, 320)
 let maxW = 0
 walkLineRanges(prepared, 320, line => { if (line.width > maxW) maxW = line.width })
-// maxW is the widest line — the tightest container width that still fits the text (multiline shrink-wrap)
+// maxW is now the widest line — the tightest container width that still fits the text! This multiline "shrink wrap" has been missing from web
 ```
 
-### `measureNaturalWidth`
+Size an element to `Math.ceil(maxW)`, capped at the `maxWidth` you passed, as the `/demos/bubbles` demo does. At the exact fractional width the browser can wrap the widest line. Without the cap the element can come out a pixel wider than `maxWidth`.
 
-```ts
-function measureNaturalWidth(prepared: PreparedTextWithSegments): number
-```
-
-Intrinsic-width helper: the widest line when container width is **not** the thing forcing wraps (it walks at `Number.POSITIVE_INFINITY`). Explicit hard breaks still count, so this returns the widest forced line.
-
-**Use when:** you need the text's natural / intrinsic width — e.g. sizing a container to its content, or as the upper bound for a width search.
-
-### `layoutNextLine`
-
-```ts
-function layoutNextLine(
-  prepared: PreparedTextWithSegments,
-  start: LayoutCursor,
-  maxWidth: number,
-): LayoutLine | null
-```
-
-Iterator-style: lays out the single line starting at `start`, at `maxWidth`, and materializes its text. Returns `null` when the paragraph is exhausted. Pass the returned line's `end` cursor as the next call's `start`.
-
-**Use when:** you want to render text row-by-row where the width changes per line *and* you need the text each step (variable-width flow with immediate rendering). If you only need the range and will materialize selectively, prefer `layoutNextLineRange()` to avoid per-line string work.
-
-### `layoutNextLineRange`
-
-```ts
-function layoutNextLineRange(
-  prepared: PreparedTextWithSegments,
-  start: LayoutCursor,
-  maxWidth: number,
-): LayoutLineRange | null
-```
-
-Same as `layoutNextLine()` but **without** allocating line-text strings — returns a `LayoutLineRange` (width + cursors) or `null` at end. Advance by passing the previous range's `end` as the next `start`.
-
-**Use when:** variable-width manual layout, occlusion, and virtualization measurements where you measure many lines but only render some. Materialize the ones you actually draw with `materializeLineRange()`; do not materialize every range in the measuring loop — pitfall `materialize-in-hot-loop`.
+- `layoutNextLineRange()` lets you route text one row at a time when width changes as you go:
 
 ```ts
 import { layoutNextLineRange, materializeLineRange, prepareWithSegments, type LayoutCursor } from '@chenglou/pretext'
@@ -229,7 +98,7 @@ let y = 0
 // Flow text around a floated image: lines beside the image are narrower
 while (true) {
   const width = y < image.bottom ? columnWidth - image.width : columnWidth
-  const range = layoutNextLineRange(prepared, cursor, width)
+  const range = layoutNextLineRange(prepared, width, cursor)
   if (range === null) break
 
   const line = materializeLineRange(prepared, range)
@@ -239,47 +108,11 @@ while (true) {
 }
 ```
 
-### `materializeLineRange`
+See the `/demos/dynamic-layout` demo for a richer example, and the `/demos/ellipsis` demo for a paragraph clamped to a number of lines with an ellipsis, as CSS `-webkit-line-clamp` does, and a path cut in its middle.
 
-```ts
-function materializeLineRange(prepared: PreparedTextWithSegments, line: LayoutLineRange): LayoutLine
-```
+For hyphenation, insert soft hyphens before calling `prepare()` or `prepareWithSegments()`. They stay invisible unless the line breaks there, in which case the line ends with a hyphen, which its `width` counts. For mixed-language or user-generated app text, prefer conservative, locale-aware insertion over aggressive pattern hyphenation.
 
-Turns one `LayoutLineRange` (from `layoutNextLineRange()` or `walkLineRanges()`) back into a full `LayoutLine` with text. If a soft hyphen won the break, the materialized text includes the visible trailing `-`.
-
-**Use when:** you have ranges from a cheap pass and now need the text only for the lines you will render. Call it per rendered line, not inside the probing/measuring loop — pitfall `materialize-in-hot-loop`.
-
-### Shared types for manual layout
-
-```ts
-type LayoutLine = {
-  text: string       // Full text content of this line, e.g. 'hello world'
-  width: number      // Measured width of this line, e.g. 87.5
-  start: LayoutCursor // Inclusive start cursor in prepared segments/graphemes
-  end: LayoutCursor   // Exclusive end cursor in prepared segments/graphemes
-}
-
-type LayoutLineRange = {
-  width: number      // Measured width of this line, e.g. 87.5
-  start: LayoutCursor // Inclusive start cursor in prepared segments/graphemes
-  end: LayoutCursor   // Exclusive end cursor in prepared segments/graphemes
-}
-
-type LayoutCursor = {
-  segmentIndex: number  // Segment index in the prepared segment stream
-  graphemeIndex: number // Grapheme index within that segment; 0 at segment boundaries
-}
-```
-
-A `LayoutCursor` is a segment/grapheme position, **not** a raw string offset. The start cursor for a paragraph is `{ segmentIndex: 0, graphemeIndex: 0 }`.
-
-> Hyphenation: insert soft hyphens (`­`) into the text *before* `prepare()` / `prepareWithSegments()`. Unchosen soft hyphens stay invisible; a chosen break materializes as a trailing `-`. Automatic hyphenation is not built in.
-
----
-
-## Rich inline flow (`@chenglou/pretext/rich-inline`)
-
-A small helper for rich-text inline flow under `white-space: normal`: code spans, mentions, chips, atomic pills, and browser-like boundary-whitespace collapse across item boundaries. It is intentionally narrow — raw inline text in (including boundary spaces), caller-owned `extraWidth` for pill chrome, `break: 'never'` for atomic items, `white-space: normal` only. It is **not** a nested markup tree and **not** a general CSS inline formatting engine.
+To lay out text with mixed fonts, code spans, mentions, chips or images, use `@chenglou/pretext/rich-inline`:
 
 ```ts
 import { materializeRichInlineLineRange, prepareRichInline, walkRichInlineLineRanges } from '@chenglou/pretext/rich-inline'
@@ -287,190 +120,168 @@ import { materializeRichInlineLineRange, prepareRichInline, walkRichInlineLineRa
 const prepared = prepareRichInline([
   { text: 'Ship ', font: '500 17px Inter' },
   { text: '@maya', font: '700 12px Inter', break: 'never', extraWidth: 22 },
-  { text: "'s rich-note", font: '500 17px Inter' },
+  { text: "'s rich-note ", font: '500 17px Inter' },
+  { width: 20 }, // a custom emoji
 ])
 
 walkRichInlineLineRanges(prepared, 320, range => {
   const line = materializeRichInlineLineRange(prepared, range)
-  // each fragment keeps its source item index, text slice, gapBefore, occupiedWidth, and cursors
+  // each fragment keeps its source item index, text slice, where that slice sits in the item's text, gapBefore and gapItemIndex
 })
 ```
 
-Note: each item carries its own `font` (and optional `letterSpacing`); there is no separate `prepareWithSegments()` call — `prepareRichInline()` prepares each item internally.
+Pass a flat list of items. For an image, a custom emoji, a formula or a badge inside a line, pass a box, `{ width }`: its element's margin box, padding and border included, in whole or quarter pixels. A line can break on either side of a box, as at an `<img>`, and its fragment has no text; a box is an item with no `text`. For a size not known yet, prepare with a placeholder and again when it arrives; for an image capped at `max-width: 100%`, pass `min(its width, the paragraph's width)` and prepare again when that changes. Heights are yours: give each box `vertical-align: top`, and each line is as tall as the paragraph's line height or its tallest box, whichever is taller.
 
-### `prepareRichInline`
+A line count is a height only while no item grows its line. A line is as tall as the paragraph's line height while its text keeps the paragraph font's size, ascent and descent; text in another size, or in a face whose ascent and descent differ (Helvetica Neue's bold on macOS), makes its line taller. Give each item's element `line-height: 1`, as the rich-note demo does, and the count times the paragraph's line height is the block's height. An inline-block item's vertical padding counts in its line too: a chip whose box comes within a few pixels of the line's height makes the line taller.
 
+For `white-space: pre-wrap` or `word-break: keep-all` on the paragraph, pass `{ whiteSpace: 'pre-wrap' }` or `{ wordBreak: 'keep-all' }` as the second argument; it applies to every item. In `pre-wrap` every item but a `break: 'never'` one keeps its spaces, tabs and newlines. Paint each line with `white-space: pre`: a line painted alone in `pre-wrap` can wrap again. This is not a general CSS inline formatting engine.
+
+### API Glossary
+
+Use-case 1 APIs:
 ```ts
-function prepareRichInline(items: RichInlineItem[]): PreparedRichInline
+prepare(text: string, font: string, options?: { whiteSpace?: 'normal' | 'pre-wrap', wordBreak?: 'normal' | 'keep-all', letterSpacing?: number }): PreparedText // one-time text analysis + measurement pass, returns an opaque value to pass to `layout()` and to the APIs below that don't return text. Make sure `font` and `letterSpacing` are synced with your CSS for the text you're measuring. `font` is the same format as what you'd use for `myCanvasContext.font = ...`, e.g. `16px Inter`; `letterSpacing` is a CSS pixel value, and must be finite.
+layout(prepared: PreparedText, maxWidth: number, lineHeight: number): { height: number, lineCount: number } // calculates text height given a max width and lineHeight. Make sure `lineHeight` is synced with your css `line-height` declaration for the text you're measuring.
 ```
 
-Compiles raw inline items, owning cross-item collapsed boundary whitespace and caching each item's natural width. Returns an opaque `PreparedRichInline`. Items whose text is empty after trimming boundary whitespace contribute only a pending collapsed gap, not a fragment.
-
-**Use when:** you have a flat sequence of styled inline runs (text spans + atomic chips) and want browser-like inline wrapping with collapsed inter-item spaces.
-
-### `layoutNextRichInlineLineRange`
-
+Use-case 2 APIs:
 ```ts
-function layoutNextRichInlineLineRange(
-  prepared: PreparedRichInline,
-  maxWidth: number,
-  start?: RichInlineCursor, // defaults to { itemIndex: 0, segmentIndex: 0, graphemeIndex: 0 }
-): RichInlineLineRange | null
+prepareWithSegments(text: string, font: string, options?: { whiteSpace?: 'normal' | 'pre-wrap', wordBreak?: 'normal' | 'keep-all', letterSpacing?: number }): PreparedTextWithSegments // same as `prepare()`, but returns a richer structure for manual line layout needs
+layoutWithLines(prepared: PreparedTextWithSegments, maxWidth: number, lineHeight: number): { height: number, lineCount: number, lines: LayoutLine[] } // high-level api for manual layout needs. Accepts a fixed max width for all lines. Similar to `layout()`'s return, but additionally returns the lines info
+walkLineRanges(prepared: PreparedText, maxWidth: number, onLine: (line: LayoutLineRange) => void): number // low-level api for manual layout needs. Accepts a fixed max width for all lines. Calls `onLine` once per line with its actual calculated line width and start/end cursors, without building line text strings. Very useful for certain cases where you wanna speculatively test a few width and height boundaries (e.g. binary search a nice width value by repeatedly calling walkLineRanges and checking the line count, and therefore height, is "nice" too). You can have text messages shrinkwrap and balanced text layout this way. After walkLineRanges calls, you'd call layoutWithLines once, with your satisfying max width, to get the actual lines info.
+measureLineStats(prepared: PreparedText, maxWidth: number): { lineCount: number, maxLineWidth: number } // returns only how many lines this width produces, and how wide the widest one is. Avoids line/string allocations.
+measureNaturalWidth(prepared: PreparedText): number // Returns the width of the widest line when only explicit line breaks apply.
+layoutNextLine(prepared: PreparedTextWithSegments, maxWidth: number, start?: LayoutCursor): LayoutLine | null // iterator-like api for laying out each line with a different width! Returns the LayoutLine starting from `start`, or `null` when the paragraph's exhausted. Pass the previous line's `end` cursor as the next `start`.
+layoutNextLineRange(prepared: PreparedText, maxWidth: number, start?: LayoutCursor): LayoutLineRange | null // same as layoutNextLine(), but without allocating line text strings. Useful for variable-width manual layout, occlusion, and virtualization measurements.
+materializeLineRange(prepared: PreparedTextWithSegments, line: LayoutLineRange): LayoutLine // turns a LayoutLineRange from layoutNextLineRange() or walkLineRanges() into a full line with text
+type PreparedTextWithSegments = PreparedText & {
+  readonly segments: readonly string[] // The text split into segments, e.g. ['hello', ' ', 'world']
+  readonly kinds: readonly ('text' | 'space' | 'preserved-space' | 'tab' | 'zero-width-break' | 'soft-hyphen' | 'zero-width-glue' | 'hard-break' | 'control')[] // Break behavior per segment, e.g. ['text', 'space', 'text']
+  readonly widths: ArrayLike<number> // Width of each segment in px, e.g. [42.5, 4.4, 37.2]
+}
+// The kinds. 'space': a collapsible space; 'preserved-space', 'tab' and 'hard-break': a space, tab or newline kept by `pre-wrap`; 'zero-width-break': a zero-width space the line can break after; 'soft-hyphen': a soft hyphen (U+00AD); 'zero-width-glue': a zero-width space or soft hyphen the browser doesn't break after; 'control': in Safari, a next-line character (U+0085)
+type LineStats = {
+  lineCount: number // Number of wrapped lines, e.g. 3
+  maxLineWidth: number // Widest wrapped line, e.g. 192.5
+}
+type LayoutLine = {
+  text: string // Full text content of this line, e.g. 'hello world'
+  width: number // Measured width of this line, e.g. 87.5, leaving out spaces and tabs that hang past its end
+  start: LayoutCursor // Inclusive start cursor in prepared segments/graphemes
+  end: LayoutCursor // Exclusive end cursor in prepared segments/graphemes
+}
+type LayoutLineRange = {
+  width: number // Measured width of this line, e.g. 87.5, leaving out spaces and tabs that hang past its end
+  start: LayoutCursor // Inclusive start cursor in prepared segments/graphemes
+  end: LayoutCursor // Exclusive end cursor in prepared segments/graphemes
+}
+type LayoutCursor = {
+  segmentIndex: number // Segment index in `segments`
+  graphemeIndex: number // Grapheme index within that segment; `0` at segment boundaries
+}
 ```
 
-Streams one line of inline flow at a time **without** building fragment text. Returns `null` when the flow is exhausted. Pass the previous line's `end` cursor as the next `start`; omit `start` for the first line.
-
-**Use when:** variable-width or streaming rich-inline layout, or virtualization where you measure lines and only render some.
-
-### `walkRichInlineLineRanges`
-
+Helper for rich-text inline flow:
 ```ts
-function walkRichInlineLineRanges(
-  prepared: PreparedRichInline,
-  maxWidth: number,
-  onLine: (line: RichInlineLineRange) => void,
-): number
-```
-
-Non-materializing line walker for the inline flow: calls `onLine` once per line range and returns the line count. Built on `layoutNextRichInlineLineRange()`.
-
-**Use when:** rich-inline shrink-wrap / stats work where you want every line range cheaply. Materialize only the lines you render — pitfall `materialize-in-hot-loop`.
-
-### `measureRichInlineStats`
-
-```ts
-function measureRichInlineStats(prepared: PreparedRichInline, maxWidth: number): RichInlineStats
-```
-
-Returns only the line count and widest line width for the inline flow. Avoids fragment-text allocations.
-
-**Use when:** you need inline-flow line count / widest width but not the fragments.
-
-### `materializeRichInlineLineRange`
-
-```ts
-function materializeRichInlineLineRange(
-  prepared: PreparedRichInline,
-  line: RichInlineLineRange,
-): RichInlineLine
-```
-
-Turns one previously computed `RichInlineLineRange` back into a `RichInlineLine` with full fragment text. Throws `Error('Missing rich-text inline item for fragment')` if a fragment references an item not present in the prepared flow.
-
-**Use when:** after a cheap range/stats pass, to get text only for the lines you render.
-
-### Rich inline types
-
-```ts
+prepareRichInline(items: Array<RichInlineItem | RichInlineBox>, options?: { whiteSpace?: 'normal' | 'pre-wrap', wordBreak?: 'normal' | 'keep-all' }): PreparedRichInline // prepares the items for layout and, in `white-space: normal`, collapses spaces between them. `whiteSpace` and `wordBreak` are the paragraph's, as in `prepare()`
+layoutNextRichInlineLineRange(prepared: PreparedRichInline, maxWidth: number, start?: RichInlineCursor): RichInlineLineRange | null // stream one line of rich-text inline flow at a time without building fragment text strings
+walkRichInlineLineRanges(prepared: PreparedRichInline, maxWidth: number, onLine: (line: RichInlineLineRange) => void): number // non-materializing line walker for rich-text inline flow shrinkwrap/stats work
+materializeRichInlineLineRange(prepared: PreparedRichInline, line: RichInlineLineRange): RichInlineLine // turns one previously computed rich-inline line range back into full fragment text
+measureRichInlineStats(prepared: PreparedRichInline, maxWidth: number): { lineCount: number, maxLineWidth: number } // returns only how many lines this width produces, and how wide the widest one is. Avoids fragment-text allocations.
 type RichInlineItem = {
-  text: string                  // Raw author text, including leading/trailing collapsible spaces
-  font: string                  // Canvas font shorthand used to prepare and measure this item
-  letterSpacing?: number        // Extra horizontal spacing between graphemes, in CSS px (default 0)
-  break?: 'normal' | 'never'    // 'never' keeps the item atomic, like a pill or mention chip (default 'normal')
-  extraWidth?: number           // Caller-owned horizontal chrome, e.g. padding + border width (default 0)
+  text: string // raw text, including leading/trailing collapsible spaces
+  font: string // canvas font shorthand for this item
+  letterSpacing?: number // extra horizontal spacing between graphemes, in CSS px
+  break?: 'normal' | 'never' // `never` makes the item atomic: one box that can't break inside, as CSS `display: inline-block` does. A line can break on either side of it, whatever touches it
+  extraWidth?: number // extra width around the text, e.g. padding and borders
 }
-
-type PreparedRichInline = {
-  readonly [preparedRichInlineBrand]: true // opaque brand; no readable public fields
+type RichInlineBox = {
+  width: number // the room an object inside the line takes, e.g. an image, in CSS px: its element's margin box. Finite and at least 0
 }
-
 type RichInlineCursor = {
-  itemIndex: number     // Which source RichInlineItem this cursor is currently in
-  segmentIndex: number  // Segment index within that item's prepared text
-  graphemeIndex: number // Grapheme index within that segment; 0 at segment boundaries
+  itemIndex: number // Which source item this cursor is currently in
+  segmentIndex: number // Segment index within that item's part of the paragraph
+  graphemeIndex: number // Grapheme index within that segment; `0` at segment boundaries
 }
-
 type RichInlineFragment = {
-  itemIndex: number    // Index into the original RichInlineItem array
-  text: string         // Text slice for this fragment
-  gapBefore: number    // Collapsed inter-item gap paid before this fragment on this line
-  occupiedWidth: number // Text width plus the item's extraWidth contribution
-  start: LayoutCursor  // Start cursor within the item's prepared text
-  end: LayoutCursor    // End cursor within the item's prepared text
+  itemIndex: number // index back into the items prepareRichInline() took
+  text: string // Text slice for this fragment
+  gapBefore: number // collapsed space before this fragment, in pixels; 0 when there's none
+  gapItemIndex: number // index of the item whose collapsed space gapBefore measures, or -1 when no space precedes this fragment on this line
+  occupiedWidth: number // text width plus extraWidth, or a box's width
+  sourceStart: number // where `text` starts in the item's `text`, as a UTF-16 offset
+  sourceEnd: number // where it ends there
 }
-
-type RichInlineFragmentRange = {
-  itemIndex: number    // Index into the original RichInlineItem array
-  gapBefore: number    // Collapsed inter-item gap paid before this fragment on this line
-  occupiedWidth: number // Text width plus the item's extraWidth contribution
-  start: LayoutCursor  // Start cursor within the item's prepared text
-  end: LayoutCursor    // End cursor within the item's prepared text
-}
-
 type RichInlineLine = {
   fragments: RichInlineFragment[] // Materialized fragments on this line
-  width: number                   // Measured width of this line, including gapBefore/extraWidth
-  end: RichInlineCursor           // Exclusive end cursor for continuing the next line
+  width: number // Measured width of this line, including gapBefore/extraWidth
+  end: RichInlineCursor // Exclusive end cursor for continuing the next line
 }
-
+type RichInlineFragmentRange = {
+  itemIndex: number // index back into the items prepareRichInline() took
+  gapBefore: number // collapsed space before this fragment, in pixels; 0 when there's none
+  gapItemIndex: number // index of the item whose collapsed space gapBefore measures, or -1 when no space precedes this fragment on this line
+  occupiedWidth: number // text width plus extraWidth, or a box's width
+  start: LayoutCursor // Start cursor within the item's part of the paragraph
+  end: LayoutCursor // End cursor within the item's part of the paragraph
+}
 type RichInlineLineRange = {
-  fragments: RichInlineFragmentRange[] // Non-materialized fragment ranges on this line
-  width: number                        // Measured width of this line, including gapBefore/extraWidth
-  end: RichInlineCursor                // Exclusive end cursor for continuing the next line
+  fragments: RichInlineFragmentRange[] // Non-materialized fragment ownership/ranges on this line
+  width: number // Measured width of this line, including gapBefore/extraWidth
+  end: RichInlineCursor // Exclusive end cursor for continuing the next line
 }
-
 type RichInlineStats = {
-  lineCount: number    // Number of wrapped lines, e.g. 3
+  lineCount: number // Number of wrapped lines, e.g. 3
   maxLineWidth: number // Widest wrapped line, e.g. 192.5
 }
 ```
 
-`RichInlineFragment.start` / `.end` (and the range variants) are `LayoutCursor`s relative to *that item's* prepared text; the enclosing `itemIndex` indexes back into the original `RichInlineItem[]`.
-
----
-
-## Helpers (`clearCache`, `setLocale`)
-
-### `clearCache`
-
+Other helpers:
 ```ts
-function clearCache(): void
+clearCache(): void // clears Pretext's shared internal caches used by prepare(), prepareWithSegments() and prepareRichInline(). Useful if your app cycles through many different fonts or text variants and you want to release the accumulated cache. After a web font loads, call it and prepare that font's text again: widths measured earlier are the fallback font's
+setLocale(locale?: string): void // optional (by default we use the page language, from `<html lang>`). Sets locale for future prepare(), prepareWithSegments() and prepareRichInline(). Internally, it also calls clearCache(). Setting a new locale doesn't affect existing prepared states (no mutations to them). A worker has no `<html lang>`, so call it there with the page's `document.documentElement.lang`. In a worker, small emoji measure too wide in Chrome and Firefox on macOS
 ```
 
-Clears Pretext's shared internal caches used by `prepare()` / `prepareWithSegments()` (analysis caches, the hoisted grapheme segmenter, line-text caches, and the per-font segment-metrics cache).
+Notes:
+- `LayoutCursor` is a segment/grapheme cursor, not a raw string offset.
+- Rich inline lays its items out as one paragraph, so a rich-inline cursor, a line's `end` or a fragment range's `start` and `end`, counts segments of the item's part of that paragraph: pass it back to `layoutNextRichInlineLineRange()` or `materializeRichInlineLineRange()`, and don't read it as a cursor into `prepareWithSegments(item.text)`. A materialized fragment's `sourceStart` and `sourceEnd` say where its text sits in its item's `text`.
+- Browsers let the spaces at a line's end run past it without counting toward its width, which CSS calls hanging. A line's `width` leaves out what hangs: all of it where the line wraps, and in `pre-wrap`, before a newline or at the end of the text, only the part that doesn't fit in `maxWidth`. `measureNaturalWidth()` still counts spaces before a newline, like CSS max-content.
+- `layout()` with an empty string returns `{ lineCount: 0, height: 0 }`, as an empty block is 0 tall, and a newline at the very end of `pre-wrap` text adds no line.
+- Pretext doesn't give bidi levels or a visual order. If you're drawing mixed bidi text, like English and Arabic, render each paragraph as one DOM element with its direction set, and the browser orders every line. In `pre-wrap` text every newline starts a paragraph: set `unicode-bidi: plaintext` on the element, or prepare and paint each paragraph apart, so that each takes its own direction. If you draw lines separately, such as with Canvas `fillText()`, each line is ordered as its own paragraph, so numbers or punctuation next to a line break can come out in a different order.
+- Paint a `never` item as `display: inline-block; white-space: nowrap`. A span with only `white-space: nowrap` stays in the text's flow, so the browser keeps a `:` or `'s` right after it on its line, where Pretext can break before them.
+- A rich-inline fragment's `gapBefore` is a space in the font and letter spacing of item `gapItemIndex`: the fragment's own item, the previous fragment's item, or an item holding only whitespace, which gets no fragment. Draw the space inside that item's element so it paints at that width. An atomic item's own leading and trailing white space makes no gap, as browsers trim it inside the item's inline-block.
+- In `pre-wrap`, rich-inline fragments have no gaps: a fragment's `text` keeps its spaces, and its `occupiedWidth`, like the line's `width`, leaves out what hangs at the line's end.
+- A rich-inline item that wraps is charged its whole `extraWidth` on every line it reaches, as CSS `box-decoration-break: clone` pads a span, where CSS's default pads only the span's two ends. Paint each fragment as its own element with the padding on both sides, as the demos do: a padded span the browser wraps itself can break elsewhere, with `clone` too. Spans without padding can too: items are measured apart, where Chrome and Firefox kern across neighbouring elements in one font.
+- Segment widths are browser-canvas widths for line breaking, not enough to position individual characters in Arabic or mixed bidi text. They don't always add up to a line's width either: a tab's is 0, the letter spacing after a segment's last letter isn't in it, and a line broken at a soft hyphen adds its hyphen. For a width, read the line's `width`, or call `measureNaturalWidth()` for the whole text.
 
-**Use when:** your app cycles through many different fonts or text variants and you want to release accumulated cache memory. It does **not** invalidate handles you already hold; existing `PreparedText` / `PreparedTextWithSegments` values keep working.
+## Caveats
 
-### `setLocale`
+Pretext doesn't try to be a full font rendering engine (yet?). It currently targets the common text setup:
+- `white-space: normal` and `pre-wrap`
+- `word-break: normal` and `keep-all`
+- `overflow-wrap: break-word`, which isn't CSS's default: set it on the text you paint. A word, a run of symbols or a `keep-all` group that doesn't fit a line breaks between graphemes.
+- `line-break: auto`
+- `letter-spacing` as a numeric pixel value passed to `prepare()` / `prepareWithSegments()`
+- Tabs follow the default browser-style `tab-size: 8`
+- In `pre-wrap`, Pretext treats a lone `\r` as a line break, but browsers don't. Normalize `\r` to `\n` in the text you render, not just the text you measure.
+- `system-ui` and `-apple-system` are unsafe for `layout()` accuracy on macOS. Use a named font, by its English family name (`"Hiragino Kaku Gothic ProN"`, not `"ヒラギノ角ゴ ProN"` or a face name like `"Avenir Next Demi Bold"`). See the [platform bug ledger](https://github.com/chenglou/pretext/blob/main/PLATFORM_BUGS.md) for the Chrome and Firefox issues.
+- Page language changes fonts and line breaks, and without `lang` Chrome and Firefox use the browser's or system's language. A generic font like `sans-serif`, or a character missing from every named font, may use a different font from the one Pretext measures, and curly quotes can wrap differently per language. Set `lang` on `<html>`, list a named font for each script your text uses (`16px "Helvetica Neue", "PingFang SC", "Geeza Pro", sans-serif`), and check in your browser that a painted element's height matches `layout()`'s. Pretext doesn't read an element's own `lang`. If you change `<html lang>`, prepare your text again: existing handles keep the old widths and line-break rules.
+- Prepare text once its web font has loaded: `await document.fonts.load('16px Inter', text)`, passing the text, since a family split by `unicode-range` loads only the parts that text needs, and `document.fonts.ready` doesn't wait for a font nothing has used yet. Add a `FontFace` to `document.fonts` before it loads, or call `clearCache()` after adding it: until then Safari keeps the fallback font's widths.
+- On macOS, a small emoji's painted width depends on `devicePixelRatio`. When the ratio changes, as when the page is zoomed, call `clearCache()` and prepare text with emoji again.
+- Runtime requires Canvas 2D text measurement and Unicode property escapes (`\p{...}`), and `Intl.Segmenter` for text in Thai, Lao, Khmer, Myanmar and the other Southeast Asian scripts written without spaces. Browsers without these features aren't supported. Without Unicode property escapes, Pretext can't load and throws a `SyntaxError`; without `Intl.Segmenter`, preparing such text throws; without a Canvas 2D context, as in Node, Bun, jsdom or happy-dom, preparing any text throws.
+- Outside a browser, supply the measuring yourself: before the first `prepare()`, define a global `OffscreenCanvas` class whose `getContext()` returns a new object with a writable `font` and a `measureText(text)` that returns `{ width }`, finite and in pixels, for any text and font string. Lines then break by Chrome's rules over your widths: exact where you paint those lines yourself (a terminal, a PDF), an estimate of what a browser or a native text view lays out.
+- Pretext uses the canvas `font` string. A string Canvas can't parse, an empty one included, throws a `RangeError`. Separate CSS settings such as `font-variant-numeric`, `font-optical-sizing`, `font-feature-settings`, and `font-variation-settings` aren't supported. Variable-font settings only apply when expressed through that string, such as font weight.
+- Pass font sizes in px. If your CSS sizes text in `rem` or `em`, resolve them to px once, higher up in your app (for example, when the root font size changes), and pass that string to Pretext. Firefox measures canvas text at a rounded font size, so a fractional size like `13.33px` can wrap differently there; prefer whole-pixel sizes.
+- `maxWidth` is the content width you set on the element, in CSS px. Pass the number you set, not one read back from the page, which is rounded, and scaled under zoom. Round a width you compute, such as a share of a column, to whole or quarter pixels: browsers round other widths to their layout unit.
+- Pretext assumes default font kerning and word spacing. Text painted with a different `font-kerning` or `word-spacing`, including word spacing inherited from the page, can wrap differently.
+- Pretext predicts the browser's default wrapping. Text painted with `text-wrap: balance` or `pretty`, `hyphens: auto`, `hanging-punctuation` or `text-rendering: optimizeLegibility` can wrap differently.
+- Chrome and Firefox let people set a minimum font size. Text below it paints at the minimum, while Pretext measures the size you pass. If your app uses small sizes, measure the height of an element with `font-size: 1px; line-height: 1` once and pass Pretext the larger size.
+- iPhone Safari can enlarge the text of a block wider than the screen. Set `-webkit-text-size-adjust: 100%` on the page.
 
-```ts
-function setLocale(locale?: string): void
-```
+## Develop
 
-Sets the `Intl.Segmenter` locale for **future** `prepare()` / `prepareWithSegments()` calls (omit `locale` to use the runtime default). Internally calls `clearCache()`. It does not mutate handles created before the call.
+See [DEVELOPMENT.md](https://github.com/chenglou/pretext/blob/main/DEVELOPMENT.md) for the demo server, engine data and releases.
 
-**Use when:** the app needs a specific segmentation locale (e.g. a CJK locale) different from the runtime default. Call it before preparing the new text.
+## Credits
 
----
-
-## Supported CSS surface & caveats
-
-Pretext deliberately targets the common app-text setup and nothing more. Do not assume CSS features beyond this list are modeled.
-
-Supported:
-
-- `white-space: normal` (default) and `pre-wrap` (via `{ whiteSpace: 'pre-wrap' }`; keeps ordinary spaces, `\t` tabs, and `\n` hard breaks). Treat `pre-wrap` as editor/input-oriented, not the whole CSS `pre-wrap` surface.
-- `word-break: normal` (default) and `keep-all` (via `{ wordBreak: 'keep-all' }`; behaves as expected for CJK/Hangul and no-space mixed Latin/numeric/CJK runs, with the same `overflow-wrap: break-word` fallback for overlong runs).
-- `overflow-wrap: break-word`. Very narrow widths can still break inside words, but only at grapheme boundaries.
-- `line-break: auto`.
-- `letter-spacing` as a numeric pixel value passed via `{ letterSpacing: n }` to `prepare()` / `prepareWithSegments()`. Keep it synced with the CSS — pitfall `letterspacing-not-synced`.
-- Tabs follow the default browser `tab-size: 8`.
-
-Caveats:
-
-- **`system-ui` is unsafe** for `layout()` accuracy on macOS — canvas and DOM can resolve different fonts. Use a named font (Helvetica, Inter, etc.). Pitfall `system-ui-unsafe`.
-- **Runtime requirement:** `Intl.Segmenter` and Canvas 2D `measureText`. Runtimes without `Intl.Segmenter` are unsupported. Pitfall `missing-intl-segmenter`.
-- **CSS text features outside the canvas `font` shorthand are not modeled separately** — `font-optical-sizing`, `font-feature-settings`, and standalone `font-variation-settings`. Variable-font axes only help when the active axis is reflected in the canvas font string (for example via weight, `'500 17px Inter'`). Pitfall `variable-font-axis-not-in-font-string`.
-- **`prepare()` / `prepareWithSegments()` do horizontal-only work**; `lineHeight` stays a layout-time input to `layout()` / `layoutWithLines()`. Pitfall `prepare-does-horizontal-only`.
-- **Empty string:** `layout()` returns `{ lineCount: 0, height: 0 }`. Browsers size an empty block to one line-height, so clamp with `Math.max(1, lineCount) * lineHeight` if needed. Pitfall `empty-string-height-clamp`.
-- **Soft hyphens** that win a break materialize as a visible trailing `-` in line text.
-- **`measureNaturalWidth()`** returns the widest *forced* line; explicit hard breaks still count.
-- Segment widths are browser-canvas widths for line breaking, not exact glyph-position data for reconstructing Arabic / mixed-direction x-coordinates. The richer handle's `segLevels` bidi metadata is for custom rendering only; the line-breaking APIs do not read it.
-
-### Keep these synced with CSS
-
-When the prepared/laid-out result must match what the browser renders, three inputs must mirror the consuming CSS exactly:
-
-- `font` (the canvas shorthand) ↔ the element's resolved `font` — pitfall `font-not-synced-to-css`.
-- `lineHeight` (passed to `layout()` / `layoutWithLines()`) ↔ the element's `line-height` in px — pitfall `lineheight-not-synced`.
-- `letterSpacing` (in `PrepareOptions`) ↔ the element's `letter-spacing` in px — pitfall `letterspacing-not-synced`.
+Sebastian Markbage first planted the seed with [text-layout](https://github.com/chenglou/text-layout) last decade. His design — canvas `measureText` for shaping, bidi from pdf.js, streaming line breaking — informed the architecture we kept pushing forward here.

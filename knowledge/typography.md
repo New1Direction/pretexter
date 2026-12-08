@@ -182,7 +182,7 @@ let cursor: LayoutCursor = { segmentIndex: 0, graphemeIndex: 0 }
 const colWidth = 360
 
 while (true) {
-  const line = layoutNextLine(prepared, cursor, colWidth)
+  const line = layoutNextLine(prepared, colWidth, cursor)
   if (line === null) break // text exhausted; the line before this was the last line
   const spaceCount = (line.text.match(/ /g) ?? []).length   // count inter-word spaces yourself
   const slack = colWidth - line.width                        // line.width is the natural (un-stretched) width
@@ -382,7 +382,7 @@ function layoutColumn(
 
   while (lineTop + lineHeight <= regionY + regionH) {
     const width = slotWidthForBand(lineTop, lineTop + lineHeight)
-    const line = layoutNextLine(prepared, cursor, width)
+    const line = layoutNextLine(prepared, width, cursor)
     if (line === null) break // text exhausted
     lines.push({ x: regionX, y: lineTop, text: line.text })
     cursor = line.end

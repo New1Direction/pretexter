@@ -2,7 +2,7 @@
 
 **An all-in-one Claude Code plugin that makes agents experts at [`@chenglou/pretext`](https://github.com/chenglou/pretext)** — the library for fast, accurate, multilingual **text measurement & layout without DOM reflow** (line breaks, paragraph height, line counts, shrink-wrap widths, rich inline flow; rendering to DOM, Canvas, SVG, and server-side).
 
-Pretexter gives your agents the knowledge and tooling to produce **stunning, smooth, technically-correct typography** on demand: hub-and-spoke skills, slash commands, multi-agent workflows, a curated offline reference, and a bundled MCP server other tools can connect to.
+Pretexter gives your agents the knowledge and tooling to produce **stunning, smooth, technically-correct typography** on demand: hub-and-spoke skills, slash commands, multi-agent workflows, a versioned offline reference, and a bundled MCP server other tools can connect to.
 
 > Pretexter is *tooling about* pretext. It does not fork or modify the library. The real pretext source lives, unmodified, in [`reference/`](reference/PROVENANCE.md).
 
@@ -45,7 +45,7 @@ No install needed — just open these in a browser:
 
 ```
 pretexter/
-├── knowledge/        ← single source of truth: api.md, pitfalls.json/.md, typography.md, 15 recipes
+├── knowledge/        ← pinned API, pitfalls, typography, 29 recipes
 ├── reference/        ← curated, unmodified vendor of pretext src + demos + docs (offline ground truth)
 ├── lib/              ← pure, tested kit: placeRuns · layoutBox · render · cssSync · fontFallback · balance · cssBridge
 ├── skills/           ← pretext (hub) + 8 spokes: measure · manual-layout · rich-inline · typography · i18n · render · shaping · css
@@ -55,7 +55,7 @@ pretexter/
 └── mcp/              ← bundled MCP server (knowledge + recipes + linter; Phase-2 layout/glyph-metrics/preview)
 ```
 
-The **knowledge layer is canonical**: skills cite it, the MCP server serves it, the linter enforces it — so they can never drift. Every code snippet in the toolkit uses only real pretext exports, verified against `reference/src`.
+The **knowledge layer is canonical**, generated API documentation is tied to an immutable upstream tag and verified against the source snapshot. Skills and recipes are independently checked; updates are reviewable, never automatically merged. Every code snippet in the toolkit uses only real pretext exports, verified against `reference/src`.
 
 ## Install
 
@@ -121,14 +121,14 @@ A bundled stdio MCP server that serves the canonical knowledge to any connected 
 | Tool | Does |
 |---|---|
 | `pretext_api_reference` | the verified API (optionally filtered by query) |
-| `pretext_recipe` | a vetted recipe for a task (23 available) |
+| `pretext_recipe` | a vetted recipe for a task (29 available) |
 | `pretext_pitfalls` | the footgun catalog (optionally filtered) |
 | `pretext_lint` | static lint of pretext code for the 11 footguns — line numbers + fixes, never executes |
 | `pretext_catalog` | lists tools, recipes, pitfalls, resources |
 | `pretext_layout_run` | **Phase 2 (gated)**: real `{height, lineCount, lines, maxLineWidth}` via headless Chromium — ground-truth numbers |
 | `pretext_glyph_metrics` | **Phase 2 (gated)**: Canvas TextMetrics + per-grapheme advances + DOM Range boxes + optional HarfBuzz glyph shaping |
 | `pretext_render_preview` | **Phase 2 (gated)**: lays out + renders text in real Chromium and returns a **PNG** you can see |
-| `pretext_font_fallback` | **Phase 2 (gated)**: measures a web font + fallback in real Chromium → emits zero-CLS `@font-face` `size-adjust`/`ascent-override` CSS |
+| `pretext_font_fallback` | **Phase 2 (gated)**: measures a web font + fallback in real Chromium → emits font-fallback `@font-face` `size-adjust`/`ascent-override` CSS |
 
 Resources: `pretext://api`, `pretext://pitfalls`, `pretext://typography`, `pretext://recipes/<name>`.
 
@@ -179,3 +179,7 @@ This toolkit is **MIT-licensed** — take it, fork it, learn from it, build some
 strings. If you make something cool, I'd love to hear about it.
 
 Thanks for stopping by. Go make some beautiful text. ✦
+
+## Verified upstream lifecycle
+
+Pretexter targets upstream **v1.0.0** (see `reference/UPSTREAM.json`). The browser engine builds from the exact vendored source, not a separate floating npm dependency. Run `node scripts/sync-upstream.mjs --check` for provenance and generated API validation; `node scripts/sync-upstream.mjs --tag v1.0.0` refreshes the curated snapshot from the official repository. Run the checks, build the bundles, and run browser parity before publishing. The scheduled release watcher opens a candidate PR; changes are never automatically merged. See `docs/verified-upstream.md`.
