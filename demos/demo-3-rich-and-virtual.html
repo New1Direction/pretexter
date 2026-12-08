@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>03 · Rich Inline + 10k Virtual Feed — Pretexter Demo Lab</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231b1813'/><text x='16' y='24' font-family='Georgia,serif' font-size='23' font-weight='700' text-anchor='middle' fill='%23c8371c'>P</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..700;1,9..144,500..700&family=Inter:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./shared.css" />
+  <style>
+    .bubble-frame {
+      display: inline-block;
+      background: #fffdf8;
+      border: 1.5px solid var(--ink);
+      border-radius: 16px;
+      box-shadow: 0 4px 14px rgba(27, 24, 19, 0.06);
+      overflow: hidden;
+      transition: width 0.12s ease;
+    }
+    .v-viewport {
+      height: 430px;
+      overflow-y: auto;
+      background: #fffdf8;
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      position: relative;
+      margin: 0 auto;
+    }
+    .v-spacer {
+      position: relative;
+      width: 100%;
+    }
+    .v-row {
+      position: absolute;
+      left: 0;
+      right: 0;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--paper-2);
+      box-sizing: border-box;
+      background: #fffdf8;
+    }
+    .v-row-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--ink-3);
+    }
+    .v-row-author { font-weight: 700; color: var(--accent-deep); }
+    .v-row-body {
+      font: 400 15px/22px 'Inter', sans-serif;
+      color: var(--ink);
+      overflow-wrap: break-word;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark">P</span>
+        <span>Pretexter Demo Lab</span>
+      </a>
+      <nav class="nav-links" aria-label="Demo Navigation">
+        <a class="nav-pill" href="./index.html">Hub</a>
+        <a class="nav-pill" href="./demo-1-orbital-flow.html">01 Orbital Flow</a>
+        <a class="nav-pill" href="./demo-2-typesetter-arena.html">02 Typesetter Arena</a>
+        <a class="nav-pill" href="./demo-3-rich-and-virtual.html" aria-current="page">03 Rich + 10k Feed</a>
+        <a class="nav-pill" href="./demo-4-multitarget-and-linter.html">04 Multi-Target + Linter</a>
+        <a class="nav-pill" href="./demo-5-poortaste-3d-shader.html">05 3D + Shaders</a>
+        <a class="nav-pill" href="./demo-6-generative-glyph-field.html">06 Glyph Material</a>
+        <a class="nav-pill" href="./demo-7-kreate-title-studio.html">07 Kreate Studio</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="kicker">Demo 03 · pretext.rich + 10,000-Row prepare() / layout()</div>
+    <h1>Rich Inline Lab &amp; 10,000-Row Virtual Feed</h1>
+    <p class="lead">
+      Two flagship capabilities in one page: mixed-font inline composition with atomic <code>@mentions</code>,
+      code spans, and inline status badges via <code>pretext.rich</code>, followed by a 10,000-row virtualized
+      stream whose cumulative offsets recompute in milliseconds with zero DOM measurement.
+    </p>
+
+    <!-- PANEL A: RICH INLINE -->
+    <section class="panel" style="margin-top:22px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <h2>A. Rich Inline Composer (<code>pretext.rich</code>)</h2>
+        <div class="tag-row">
+          <span class="api-tag">prepareRichInline</span>
+          <span class="api-tag">measureRichInlineStats</span>
+          <span class="api-tag">walkRichInlineLineRanges</span>
+        </div>
+      </div>
+
+      <div class="hud" style="margin:10px 0 14px">
+        <div class="hud-chip"><span class="hud-label">Max Budget</span><span class="hud-val" id="rich-budget">460px</span></div>
+        <div class="hud-chip"><span class="hud-label">Shrink-Wrap Width</span><span class="hud-val accent" id="rich-natural">0px</span></div>
+        <div class="hud-chip"><span class="hud-label">Lines</span><span class="hud-val" id="rich-lines">0</span></div>
+        <div class="hud-chip"><span class="hud-label">Fragments</span><span class="hud-val ok" id="rich-frags">0</span></div>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Max Width</span>
+          <input type="range" id="rich-width" min="200" max="680" step="1" value="460" />
+          <span class="ctrl-readout" id="rich-width-val">460px</span>
+        </div>
+
+        <label class="check-pill">
+          <input type="checkbox" id="rich-shrink" checked />
+          Shrink-Wrap Bubble
+        </label>
+
+        <label class="check-pill">
+          <input type="checkbox" id="rich-boxes" />
+          Inspect Fragment &amp; Gap Boxes
+        </label>
+
+        <div class="ctrl-group">
+          <button type="button" class="btn btn-sm" id="btn-add-mention">+ @mention</button>
+          <button type="button" class="btn btn-sm" id="btn-add-code">+ `code`</button>
+          <button type="button" class="btn btn-sm" id="btn-add-badge">+ badge</button>
+          <button type="button" class="btn btn-sm" id="btn-reset-rich">Reset</button>
+        </div>
+      </div>
+
+      <div style="padding:12px 0">
+        <div class="bubble-frame" id="rich-frame">
+          <canvas id="rich-canvas"></canvas>
+        </div>
+      </div>
+      <div class="mono-note">
+        Notice how <code>break: 'never'</code> keeps <code>@maya</code>, <code>#typography</code>, and code pills atomic while collapsing inter-item whitespace into <code>gapBefore</code>.
+      </div>
+    </section>
+
+    <!-- PANEL B: 10,000-ROW VIRTUALIZED FEED -->
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <h2>B. 10,000-Row Zero-Reflow Virtualized Feed</h2>
+        <div class="tag-row">
+          <span class="api-tag">prepare</span>
+          <span class="api-tag">layout</span>
+        </div>
+      </div>
+
+      <div class="hud" style="margin:10px 0 14px">
+        <div class="hud-chip"><span class="hud-label">10,000 layout() calls</span><span class="hud-val ok" id="v-ms">0.00 ms</span></div>
+        <div class="hud-chip"><span class="hud-label">Total Height</span><span class="hud-val" id="v-height">0 px</span></div>
+        <div class="hud-chip"><span class="hud-label">Mounted DOM Rows</span><span class="hud-val accent" id="v-mounted">0 / 10,000</span></div>
+        <div class="hud-chip"><span class="hud-label">DOM Reflows</span><span class="hud-val ok">0</span></div>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Feed Width</span>
+          <input type="range" id="v-width" min="280" max="760" step="2" value="620" />
+          <span class="ctrl-readout" id="v-width-val">620px</span>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Jump To</span>
+          <button type="button" class="btn btn-sm" data-jump="0">#1</button>
+          <button type="button" class="btn btn-sm" data-jump="2499">#2,500</button>
+          <button type="button" class="btn btn-sm" data-jump="4999">#5,000</button>
+          <button type="button" class="btn btn-sm" data-jump="9999">#10,000</button>
+        </div>
+      </div>
+
+      <div class="v-viewport" id="v-viewport" style="width:620px;max-width:100%">
+        <div class="v-spacer" id="v-spacer"></div>
+      </div>
+
+      <div class="status-banner" id="status">Loading fonts and Pretext engine…</div>
+    </section>
+  </main>
+
+  <script src="../mcp/dist/pretext-browser.js"></script>
+  <script>
+    (async function () {
+      let P = null;
+
+      // ================================================================
+      // PART A: Rich Inline Lab (window.pretext.rich)
+      // ================================================================
+      const RICH_FONT_BODY = '500 16px Inter';
+      const RICH_FONT_SERIF = 'italic 600 16px Fraunces';
+      const RICH_FONT_CHIP = '700 12px Inter';
+      const RICH_FONT_CODE = '400 13px "Space Mono"';
+      const RICH_LINE_HEIGHT = 28;
+      const RICH_PAD_X = 18;
+      const RICH_PAD_Y = 14;
+
+      const BASE_RICH_ITEMS = [
+        { kind: 'text', text: 'Ship ', font: RICH_FONT_BODY },
+        { kind: 'mention', text: '@maya', font: RICH_FONT_CHIP, break: 'never', extraWidth: 18 },
+        { kind: 'text', text: "'s ", font: RICH_FONT_BODY },
+        { kind: 'serif', text: 'zero-reflow', font: RICH_FONT_SERIF },
+        { kind: 'text', text: ' layout pass ', font: RICH_FONT_BODY },
+        { kind: 'box', width: 22, label: 'OK', color: '#266b43' },
+        { kind: 'text', text: ' using ', font: RICH_FONT_BODY },
+        { kind: 'code', text: 'prepareRichInline()', font: RICH_FONT_CODE, break: 'never', extraWidth: 14 },
+        { kind: 'text', text: ' across ', font: RICH_FONT_BODY },
+        { kind: 'mention', text: '#typography', font: RICH_FONT_CHIP, break: 'never', extraWidth: 18 },
+        { kind: 'text', text: ' and multilingual streams without touching the DOM.', font: RICH_FONT_BODY }
+      ];
+
+      let richItems = BASE_RICH_ITEMS.map((x) => ({ ...x }));
+      let preparedRich = null;
+      let richMaxW = 460;
+      let richShrink = true;
+      let richInspect = false;
+
+      const richCanvas = document.getElementById('rich-canvas');
+      const richCtx = richCanvas.getContext('2d');
+      const richFrame = document.getElementById('rich-frame');
+
+      function toRichEngineItems(list) {
+        return list.map((it) => {
+          if (it.kind === 'box') return { width: it.width };
+          const obj = { text: it.text, font: it.font };
+          if (it.break) obj.break = it.break;
+          if (it.extraWidth) obj.extraWidth = it.extraWidth;
+          return obj;
+        });
+      }
+
+      function compileRich() {
+        if (!P) return;
+        preparedRich = P.rich.prepareRichInline(toRichEngineItems(richItems));
+      }
+
+      function paintRich() {
+        if (!preparedRich) return;
+        const innerBudget = Math.max(120, richMaxW - RICH_PAD_X * 2);
+        const stats = P.rich.measureRichInlineStats(preparedRich, innerBudget);
+        const targetInnerW = richShrink ? Math.max(80, Math.ceil(stats.maxLineWidth)) : innerBudget;
+
+        // First collect ranges (zero text allocation in walk), then materialize once
+        const ranges = [];
+        P.rich.walkRichInlineLineRanges(preparedRich, targetInnerW, (range) => {
+          ranges.push(range);
+        });
+        const lines = ranges.map((r) => P.rich.materializeRichInlineLineRange(preparedRich, r));
+
+        const cssW = targetInnerW + RICH_PAD_X * 2;
+        const cssH = Math.max(RICH_LINE_HEIGHT + RICH_PAD_Y * 2, lines.length * RICH_LINE_HEIGHT + RICH_PAD_Y * 2);
+        const dpr = window.devicePixelRatio || 1;
+
+        richFrame.style.width = cssW + 'px';
+        richCanvas.width = Math.round(cssW * dpr);
+        richCanvas.height = Math.round(cssH * dpr);
+        richCanvas.style.width = cssW + 'px';
+        richCanvas.style.height = cssH + 'px';
+
+        richCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        richCtx.fillStyle = '#fffdf8';
+        richCtx.fillRect(0, 0, cssW, cssH);
+
+        let fragCount = 0;
+
+        for (let li = 0; li < lines.length; li++) {
+          const line = lines[li];
+          const yTop = RICH_PAD_Y + li * RICH_LINE_HEIGHT;
+          let x = RICH_PAD_X;
+
+          for (const frag of line.fragments) {
+            fragCount += 1;
+            if (frag.gapBefore > 0) {
+              if (richInspect) {
+                richCtx.save();
+                richCtx.fillStyle = 'rgba(166, 92, 20, 0.16)';
+                richCtx.fillRect(x, yTop + 4, frag.gapBefore, RICH_LINE_HEIGHT - 8);
+                richCtx.restore();
+              }
+              x += frag.gapBefore;
+            }
+
+            const item = richItems[frag.itemIndex];
+            if (item.kind === 'box') {
+              const bw = frag.occupiedWidth;
+              const bh = 20;
+              const by = yTop + (RICH_LINE_HEIGHT - bh) / 2;
+              richCtx.fillStyle = item.color || '#266b43';
+              richCtx.beginPath();
+              richCtx.roundRect(x, by, bw, bh, 5);
+              richCtx.fill();
+              richCtx.fillStyle = '#fffdf8';
+              richCtx.font = '700 9px "Space Mono", monospace';
+              richCtx.textBaseline = 'middle';
+              richCtx.textAlign = 'center';
+              richCtx.fillText(item.label || 'OK', x + bw / 2, by + bh / 2 + 0.5);
+              richCtx.textAlign = 'left';
+            } else if (item.kind === 'mention' || item.kind === 'code') {
+              const pw = frag.occupiedWidth;
+              const ph = 22;
+              const py = yTop + (RICH_LINE_HEIGHT - ph) / 2;
+              richCtx.fillStyle = item.kind === 'mention' ? '#fae1dc' : '#ece4d2';
+              richCtx.strokeStyle = item.kind === 'mention' ? '#c8371c' : '#cdc2a6';
+              richCtx.lineWidth = 1;
+              richCtx.beginPath();
+              richCtx.roundRect(x, py, pw, ph, item.kind === 'mention' ? 999 : 6);
+              richCtx.fill();
+              richCtx.stroke();
+
+              richCtx.fillStyle = item.kind === 'mention' ? '#9c2a13' : '#1b1813';
+              richCtx.font = item.font;
+              richCtx.textBaseline = 'middle';
+              richCtx.fillText(frag.text, x + (item.extraWidth || 0) / 2, py + ph / 2 + 0.5);
+            } else {
+              richCtx.fillStyle = item.kind === 'serif' ? '#9c2a13' : '#1b1813';
+              richCtx.font = item.font;
+              richCtx.textBaseline = 'middle';
+              richCtx.fillText(frag.text, x, yTop + RICH_LINE_HEIGHT / 2);
+            }
+
+            if (richInspect) {
+              richCtx.save();
+              richCtx.strokeStyle = 'rgba(200, 55, 28, 0.55)';
+              richCtx.setLineDash([2, 2]);
+              richCtx.strokeRect(x, yTop + 3, frag.occupiedWidth, RICH_LINE_HEIGHT - 6);
+              richCtx.restore();
+            }
+
+            x += frag.occupiedWidth;
+          }
+        }
+
+        document.getElementById('rich-budget').textContent = richMaxW + 'px';
+        document.getElementById('rich-natural').textContent = Math.ceil(stats.maxLineWidth) + 'px';
+        document.getElementById('rich-lines').textContent = String(lines.length);
+        document.getElementById('rich-frags').textContent = String(fragCount);
+      }
+
+      document.getElementById('rich-width').addEventListener('input', (e) => {
+        richMaxW = parseInt(e.target.value, 10);
+        document.getElementById('rich-width-val').textContent = richMaxW + 'px';
+        paintRich();
+      });
+      document.getElementById('rich-shrink').addEventListener('change', (e) => {
+        richShrink = e.target.checked;
+        paintRich();
+      });
+      document.getElementById('rich-boxes').addEventListener('change', (e) => {
+        richInspect = e.target.checked;
+        paintRich();
+      });
+
+      let extraIdx = 0;
+      const EXTRA_MENTIONS = ['@chenglou', '@new1direction', '#knuth-plass', '#zero-reflow'];
+      const EXTRA_CODES = ['layoutBox()', 'measureLineStats()', 'runsToSVG()', 'prettyWidth()'];
+      document.getElementById('btn-add-mention').addEventListener('click', () => {
+        const tag = EXTRA_MENTIONS[extraIdx++ % EXTRA_MENTIONS.length];
+        richItems.push({ kind: 'text', text: ' ', font: RICH_FONT_BODY });
+        richItems.push({ kind: 'mention', text: tag, font: RICH_FONT_CHIP, break: 'never', extraWidth: 18 });
+        compileRich();
+        paintRich();
+      });
+      document.getElementById('btn-add-code').addEventListener('click', () => {
+        const snippet = EXTRA_CODES[extraIdx++ % EXTRA_CODES.length];
+        richItems.push({ kind: 'text', text: ' ', font: RICH_FONT_BODY });
+        richItems.push({ kind: 'code', text: snippet, font: RICH_FONT_CODE, break: 'never', extraWidth: 14 });
+        compileRich();
+        paintRich();
+      });
+      document.getElementById('btn-add-badge').addEventListener('click', () => {
+        richItems.push({ kind: 'text', text: ' ', font: RICH_FONT_BODY });
+        richItems.push({ kind: 'box', width: 26, label: 'v1', color: '#c8371c' });
+        compileRich();
+        paintRich();
+      });
+      document.getElementById('btn-reset-rich').addEventListener('click', () => {
+        richItems = BASE_RICH_ITEMS.map((x) => ({ ...x }));
+        compileRich();
+        paintRich();
+      });
+
+      // ================================================================
+      // PART B: 10,000-Row Zero-Reflow Virtualized Feed
+      // ================================================================
+      const ROW_COUNT = 10000;
+      const FEED_FONT = '400 15px Inter';
+      const FEED_LH = 22;
+      const ROW_CHROME_Y = 12 + 12 + 20 + 1; // top/bot pad + meta line + border
+
+      const SAMPLE_MESSAGES = [
+        "Measured 10,000 items with prepare() once and pure layout() on every width tick — zero DOM reads, zero layout thrashing.",
+        "AGI 春天到了. بدأت الرحلة 🚀 — mixed Latin, CJK, Arabic, and emoji in the exact same virtualized scroll list.",
+        "Quick status check: button labels fit cleanly without clipping.",
+        "When you resize a normal chat history of ten thousand rows, measuring offsetHeight forces the browser to lay out every unmounted item or guess row heights and jump when scrolling backwards. Pretext gives exact cumulative offsets ahead of time.",
+        "東京の印刷設計：行長を事前に計算してから描画することで、スクロール中のガタつきを完全に防ぎます。",
+        "Pro tip: keep font, line-height, and padding synchronized between your CSS rule and your layout() call.",
+        "Knuth–Plass dynamic programming cut total raggedness by over half on this column width.",
+        "مرحباً بكم في عرض النصوص السريع بدون إعادة تدفق الصفحة!",
+        "Short ping.",
+        "CSS text-wrap: balance caps at 6 lines in Chrome, whereas Pretexter binary-searches walkLineRanges() across arbitrary paragraph lengths with zero string allocation."
+      ];
+      const AUTHORS = ['@maya', '@cheng', '@kairo', '@sora', '@lena', '@tariq', '@nico', '@hana'];
+
+      const vViewport = document.getElementById('v-viewport');
+      const vSpacer = document.getElementById('v-spacer');
+      const poolHandles = [];
+      const feedRows = [];
+      const rowOffsets = new Float64Array(ROW_COUNT);
+      const rowHeights = new Float32Array(ROW_COUNT);
+      const rowLineCounts = new Uint16Array(ROW_COUNT);
+      let totalFeedHeight = 0;
+      let feedWidth = 620;
+      const domPool = new Map();
+
+      function buildFeedData() {
+        for (let i = 0; i < SAMPLE_MESSAGES.length; i++) {
+          poolHandles.push(P.prepare(SAMPLE_MESSAGES[i], FEED_FONT));
+        }
+        // Create 10,000 varied rows referencing the prepared handles
+        for (let i = 0; i < ROW_COUNT; i++) {
+          const mIdx = (i * 7 + (i % 5)) % SAMPLE_MESSAGES.length;
+          feedRows.push({
+            id: i + 1,
+            author: AUTHORS[i % AUTHORS.length],
+            text: SAMPLE_MESSAGES[mIdx],
+            prepared: poolHandles[mIdx]
+          });
+        }
+      }
+
+      function recomputeAllOffsets() {
+        const textWidth = Math.max(120, feedWidth - 36 - 16); // minus horizontal padding + scrollbar allowance
+        const t0 = performance.now();
+        let y = 0;
+        for (let i = 0; i < ROW_COUNT; i++) {
+          const res = P.layout(feedRows[i].prepared, textWidth, FEED_LH);
+          const h = Math.max(FEED_LH, res.height) + ROW_CHROME_Y;
+          rowOffsets[i] = y;
+          rowHeights[i] = h;
+          rowLineCounts[i] = res.lineCount;
+          y += h;
+        }
+        const elapsed = performance.now() - t0;
+        totalFeedHeight = y;
+
+        vSpacer.style.height = totalFeedHeight + 'px';
+        vViewport.style.width = feedWidth + 'px';
+        document.getElementById('v-ms').textContent = elapsed.toFixed(2) + ' ms';
+        document.getElementById('v-height').textContent = Math.round(totalFeedHeight).toLocaleString() + ' px';
+      }
+
+      function findFirstVisible(scrollTop) {
+        let lo = 0;
+        let hi = ROW_COUNT - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (rowOffsets[mid] + rowHeights[mid] <= scrollTop) lo = mid + 1;
+          else hi = mid;
+        }
+        return lo;
+      }
+
+      function paintVisibleRows() {
+        const scrollTop = vViewport.scrollTop;
+        const viewH = vViewport.clientHeight;
+        const first = Math.max(0, findFirstVisible(scrollTop) - 3);
+        let last = first;
+        while (last < ROW_COUNT - 1 && rowOffsets[last] < scrollTop + viewH + 180) {
+          last += 1;
+        }
+
+        // Recycle out-of-range DOM rows
+        for (const [idx, el] of domPool.entries()) {
+          if (idx < first || idx > last) {
+            el.remove();
+            domPool.delete(idx);
+          }
+        }
+
+        for (let i = first; i <= last; i++) {
+          let el = domPool.get(i);
+          if (!el) {
+            el = document.createElement('div');
+            el.className = 'v-row';
+            const row = feedRows[i];
+            el.innerHTML =
+              `<div class="v-row-meta">` +
+              `<span class="v-row-author">${row.author} · row #${row.id.toLocaleString()}</span>` +
+              `<span class="v-row-dim"></span>` +
+              `</div>` +
+              `<div class="v-row-body"></div>`;
+            el.querySelector('.v-row-body').textContent = row.text;
+            vSpacer.appendChild(el);
+            domPool.set(i, el);
+          }
+          el.style.transform = `translateY(${rowOffsets[i]}px)`;
+          el.style.height = rowHeights[i] + 'px';
+          el.querySelector('.v-row-dim').textContent = `${rowLineCounts[i]}L · ${Math.round(rowHeights[i])}px`;
+        }
+
+        document.getElementById('v-mounted').textContent = `${domPool.size} / 10,000`;
+      }
+
+      vViewport.addEventListener('scroll', paintVisibleRows, { passive: true });
+
+      document.getElementById('v-width').addEventListener('input', (e) => {
+        const anchorIdx = findFirstVisible(vViewport.scrollTop);
+        feedWidth = parseInt(e.target.value, 10);
+        document.getElementById('v-width-val').textContent = feedWidth + 'px';
+        recomputeAllOffsets();
+        vViewport.scrollTop = rowOffsets[anchorIdx];
+        paintVisibleRows();
+      });
+
+      document.querySelectorAll('[data-jump]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.getAttribute('data-jump'), 10);
+          vViewport.scrollTop = rowOffsets[idx];
+          paintVisibleRows();
+        });
+      });
+
+      try {
+        await document.fonts.ready;
+        await document.fonts.load(RICH_FONT_BODY);
+        await document.fonts.load(RICH_FONT_SERIF);
+        await document.fonts.load(RICH_FONT_CODE);
+        await document.fonts.load(FEED_FONT);
+        P = window.pretext;
+        if (!P) throw new Error('window.pretext failed to load');
+
+        compileRich();
+        paintRich();
+
+        buildFeedData();
+        recomputeAllOffsets();
+        paintVisibleRows();
+
+        document.getElementById('status').textContent =
+          'Ready — drag the Feed Width slider to recompute all 10,000 row heights with zero DOM reads.';
+      } catch (err) {
+        document.getElementById('status').textContent = 'Error: ' + err.message;
+        console.error(err);
+      }
+    })();
+  </script>
+</body>
+</html>

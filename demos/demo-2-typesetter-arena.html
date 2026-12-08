@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>02 · Typesetter's Arena — Pretexter Demo Lab</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231b1813'/><text x='16' y='24' font-family='Georgia,serif' font-size='23' font-weight='700' text-anchor='middle' fill='%23c8371c'>P</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..800&family=Inter:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./shared.css" />
+  <style>
+    .arena-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 980px) {
+      .arena-grid { grid-template-columns: 1fr; }
+    }
+    .col-card {
+      background: #fffdf8;
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .col-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 8px;
+    }
+    .col-head h3 { margin: 0; font-size: 1rem; }
+    .col-canvas-wrap {
+      overflow-x: auto;
+      background: #fffdf8;
+    }
+    .col-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--rule);
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--ink-2);
+    }
+    .metric-pill {
+      background: var(--paper-2);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .svg-drawer {
+      margin-top: 20px;
+      display: none;
+    }
+    .svg-drawer.open { display: block; }
+    .svg-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 12px;
+    }
+    @media (max-width: 820px) { .svg-split { grid-template-columns: 1fr; } }
+    .svg-preview-box {
+      background: #fffdf8;
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      padding: 18px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      overflow: auto;
+    }
+    .custom-area {
+      width: 100%;
+      min-height: 76px;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .custom-area.open { display: block; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark">P</span>
+        <span>Pretexter Demo Lab</span>
+      </a>
+      <nav class="nav-links" aria-label="Demo Navigation">
+        <a class="nav-pill" href="./index.html">Hub</a>
+        <a class="nav-pill" href="./demo-1-orbital-flow.html">01 Orbital Flow</a>
+        <a class="nav-pill" href="./demo-2-typesetter-arena.html" aria-current="page">02 Typesetter Arena</a>
+        <a class="nav-pill" href="./demo-3-rich-and-virtual.html">03 Rich + 10k Feed</a>
+        <a class="nav-pill" href="./demo-4-multitarget-and-linter.html">04 Multi-Target + Linter</a>
+        <a class="nav-pill" href="./demo-5-poortaste-3d-shader.html">05 3D + Shaders</a>
+        <a class="nav-pill" href="./demo-6-generative-glyph-field.html">06 Glyph Material</a>
+        <a class="nav-pill" href="./demo-7-kreate-title-studio.html">07 Kreate Studio</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="kicker">Demo 02 · prettyWidth + optimalBreaks + placeRuns + runsToSVG</div>
+    <h1>Typesetter's Arena: Greedy vs. Balanced vs. Knuth–Plass</h1>
+    <p class="lead">
+      Native CSS <code>text-wrap: balance</code> stops working past ~6 lines in Chrome. Pretexter's
+      <code>prettyWidth()</code> balances paragraphs of any length with orphan prevention, while
+      <code>optimalBreaks()</code> solves global minimum-raggedness dynamic programming — and exports crisp vector SVG via
+      <code>placeRuns()</code> + <code>runsToSVG()</code>.
+    </p>
+
+    <div class="hud" aria-live="polite">
+      <div class="hud-chip"><span class="hud-label">Nominal Width</span><span class="hud-val" id="hud-width">320px</span></div>
+      <div class="hud-chip"><span class="hud-label">Balanced Width</span><span class="hud-val accent" id="hud-bal-width">320px</span></div>
+      <div class="hud-chip"><span class="hud-label">Greedy Badness</span><span class="hud-val" id="hud-bad-greedy">0</span></div>
+      <div class="hud-chip"><span class="hud-label">Knuth–Plass Badness</span><span class="hud-val ok" id="hud-bad-kp">0</span></div>
+      <div class="hud-chip"><span class="hud-label">Raggedness Reduction</span><span class="hud-val ok" id="hud-gain">0%</span></div>
+    </div>
+
+    <section class="panel">
+      <div class="controls">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Column Width</span>
+          <input type="range" id="col-width" min="210" max="420" step="1" value="310" />
+          <span class="ctrl-readout" id="col-width-val">310px</span>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Typeface</span>
+          <select id="font-select">
+            <option value="400 16px Inter|24">Inter 16px / 24px</option>
+            <option value="500 17px Fraunces|26">Fraunces 17px / 26px</option>
+            <option value="400 16px Georgia|24">Georgia 16px / 24px</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Copy</span>
+          <select id="copy-select">
+            <option value="essay">14-Line Essay (Breaks CSS 6-Line Cap)</option>
+            <option value="quote">Editorial Pull Quote</option>
+            <option value="release">Release Note Paragraph</option>
+            <option value="custom">Custom Copy…</option>
+          </select>
+        </div>
+
+        <label class="check-pill">
+          <input type="checkbox" id="show-slack" checked />
+          Show Slack Heatbars
+        </label>
+
+        <button type="button" class="btn btn-primary" id="btn-svg">Inspect &amp; Export SVG</button>
+      </div>
+
+      <textarea id="custom-copy" class="custom-area" placeholder="Paste any paragraph to compare Greedy vs. prettyWidth vs. Knuth–Plass…"></textarea>
+
+      <div class="arena-grid">
+        <article class="col-card">
+          <div class="col-head">
+            <h3>1. Greedy Wrap</h3>
+            <span class="badge badge-info">CSS default</span>
+          </div>
+          <div class="col-canvas-wrap"><canvas id="cv-greedy"></canvas></div>
+          <div class="col-metrics" id="metrics-greedy"></div>
+        </article>
+
+        <article class="col-card">
+          <div class="col-head">
+            <h3>2. Pretexter <code>prettyWidth</code></h3>
+            <span class="badge badge-warn">Uncapped + Anti-Orphan</span>
+          </div>
+          <div class="col-canvas-wrap"><canvas id="cv-pretty"></canvas></div>
+          <div class="col-metrics" id="metrics-pretty"></div>
+        </article>
+
+        <article class="col-card">
+          <div class="col-head">
+            <h3>3. Knuth–Plass <code>optimalBreaks</code></h3>
+            <span class="badge badge-ok">Global Min Σ slack²</span>
+          </div>
+          <div class="col-canvas-wrap"><canvas id="cv-kp"></canvas></div>
+          <div class="col-metrics" id="metrics-kp"></div>
+        </article>
+      </div>
+
+      <div class="svg-drawer" id="svg-drawer">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-top:1px solid var(--rule);padding-top:16px">
+          <div>
+            <h3 style="margin:0">Vector SVG Output (<code>placeRuns</code> → <code>runsToSVG</code>)</h3>
+            <span class="mono-note">Every line placed with exact alphabetic baseline and XML-escaped tspans.</span>
+          </div>
+          <button type="button" class="btn" id="btn-download-svg">Download .svg Poster</button>
+        </div>
+        <div class="svg-split">
+          <div class="svg-preview-box" id="svg-preview"></div>
+          <pre class="code-block" id="svg-code" style="max-height:360px"></pre>
+        </div>
+      </div>
+
+      <div class="status-banner" id="status">Loading fonts and Pretext engine…</div>
+    </section>
+  </main>
+
+  <script src="../mcp/dist/pretext-browser.js"></script>
+  <script>
+    (async function () {
+      const COPIES = {
+        essay:
+          "Good typography is an invisible courtesy to the reader. When a browser wraps lines greedily, it packs every row as full as possible without caring whether the penultimate line leaves a lonely two-letter orphan dangling on the final row. Native CSS text-wrap balance tries to help, yet Chromium quietly gives up after just six lines. By combining Pretext's cached segment widths with binary search and dynamic programming, we can measure dozens of candidate widths without touching the DOM, forbid orphan tails, and compute true Knuth-Plass breaks across paragraphs of arbitrary length.",
+        quote:
+          "Great interfaces do not shout for attention. They align text to honest baselines, keep vertical rhythm unbroken across screen sizes, and respect every glyph on the page.",
+        release:
+          "Pretexter v1.0 targets upstream @chenglou/pretext with zero invented APIs: pure run placement, CSS fallback metric matching, uncapped balance search, and static pitfall detection in one self-contained toolkit."
+      };
+
+      let P = null;
+      let currentText = COPIES.essay;
+      let fontStr = '400 16px Inter';
+      let lineHeight = 24;
+      let colWidth = 310;
+      let showSlack = true;
+
+      let prepared = null;
+      let words = [];
+      let wordWidths = [];
+      let spaceWidth = 4.4;
+      let lastSvgString = '';
+
+      const cvGreedy = document.getElementById('cv-greedy');
+      const cvPretty = document.getElementById('cv-pretty');
+      const cvKp = document.getElementById('cv-kp');
+
+      function compileCurrentCopy() {
+        if (!P) return;
+        prepared = P.prepareWithSegments(currentText, fontStr);
+
+        // Measure inter-word space once from the real font engine
+        const wAB = P.measureNaturalWidth(P.prepare('a b', fontStr));
+        const wNoSpace = P.measureNaturalWidth(P.prepare('ab', fontStr));
+        spaceWidth = Math.max(2, wAB - wNoSpace);
+
+        // Tokenize and measure each word once for Knuth-Plass DP
+        words = currentText.trim().split(/\s+/).filter(Boolean);
+        wordWidths = words.map((w) => P.measureNaturalWidth(P.prepare(w, fontStr)));
+      }
+
+      function computeBadness(lines, targetW) {
+        let sum = 0;
+        for (let i = 0; i < lines.length - 1; i++) {
+          const slack = Math.max(0, targetW - lines[i].width);
+          sum += slack * slack;
+        }
+        return Math.round(sum);
+      }
+
+      function drawColumn(canvas, lines, nominalW, activeW, isBalanced) {
+        const padX = 12;
+        const padY = 12;
+        const cssW = nominalW + padX * 2;
+        const cssH = Math.max(120, lines.length * lineHeight + padY * 2);
+        const dpr = window.devicePixelRatio || 1;
+
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        canvas.style.width = cssW + 'px';
+        canvas.style.height = cssH + 'px';
+
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#fffdf8';
+        ctx.fillRect(0, 0, cssW, cssH);
+
+        // Nominal column right boundary
+        ctx.save();
+        ctx.strokeStyle = 'rgba(205, 194, 166, 0.9)';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(padX + nominalW, padY - 4);
+        ctx.lineTo(padX + nominalW, cssH - padY + 4);
+        ctx.stroke();
+
+        if (isBalanced && activeW < nominalW) {
+          ctx.strokeStyle = 'rgba(166, 92, 20, 0.7)';
+          ctx.beginPath();
+          ctx.moveTo(padX + activeW, padY - 4);
+          ctx.lineTo(padX + activeW, cssH - padY + 4);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Optional slack heatbars
+        if (showSlack) {
+          for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            const y = padY + i * lineHeight;
+            const slack = Math.max(0, nominalW - line.width);
+            if (i < lines.length - 1 && slack > 1) {
+              const ratio = Math.min(1, slack / Math.max(40, nominalW * 0.45));
+              ctx.fillStyle = `rgba(200, 55, 28, ${(0.08 + ratio * 0.22).toFixed(2)})`;
+              ctx.fillRect(padX + line.width, y + 3, slack, lineHeight - 6);
+            }
+          }
+        }
+
+        // Paint lines synced with fontStr & lineHeight
+        ctx.font = fontStr;
+        ctx.fillStyle = '#1b1813';
+        ctx.textBaseline = 'top';
+        for (let i = 0; i < lines.length; i++) {
+          ctx.fillText(lines[i].text, padX, padY + i * lineHeight);
+        }
+      }
+
+      function renderMetrics(elId, lines, targetW, extraLabel) {
+        const bad = computeBadness(lines, targetW);
+        const last = lines.length ? lines[lines.length - 1] : { width: 0 };
+        const lastPct = Math.round((last.width / Math.max(1, targetW)) * 100);
+        document.getElementById(elId).innerHTML =
+          `<span class="metric-pill">${lines.length} lines</span>` +
+          `<span class="metric-pill">Σ slack²: <strong>${bad.toLocaleString()}</strong></span>` +
+          `<span class="metric-pill">last line: ${lastPct}%</span>` +
+          (extraLabel ? `<span class="metric-pill">${extraLabel}</span>` : '');
+        return bad;
+      }
+
+      function updateArena() {
+        if (!prepared) return;
+
+        // 1. Greedy
+        const greedy = P.layoutWithLines(prepared, colWidth, lineHeight);
+        drawColumn(cvGreedy, greedy.lines, colWidth, colWidth, false);
+        const badGreedy = renderMetrics('metrics-greedy', greedy.lines, colWidth);
+
+        // 2. Pretexter prettyWidth (binary search with zero-allocation walkLineRanges!)
+        const minW = Math.max(120, Math.round(colWidth * 0.55));
+        const balancedW = P.prettyWidth((w) => {
+          let lineCount = 0;
+          let lastLineWidth = 0;
+          P.walkLineRanges(prepared, w, (r) => {
+            lineCount += 1;
+            lastLineWidth = r.width;
+          });
+          return { lineCount, lastLineWidth };
+        }, colWidth, { minWidth: minW, minLastLineRatio: 0.28 });
+
+        const pretty = P.layoutWithLines(prepared, balancedW, lineHeight);
+        drawColumn(cvPretty, pretty.lines, colWidth, balancedW, true);
+        renderMetrics('metrics-pretty', pretty.lines, colWidth, `w: ${balancedW}px`);
+
+        // 3. Knuth-Plass DP (optimalBreaks)
+        const kpGroups = P.optimalBreaks(wordWidths, {
+          maxWidth: colWidth,
+          spaceWidth,
+          lastLineFree: true
+        });
+        const kpLines = kpGroups.map((idxs) => {
+          const text = idxs.map((idx) => words[idx]).join(' ');
+          const width = idxs.reduce((acc, idx) => acc + wordWidths[idx], 0) + Math.max(0, idxs.length - 1) * spaceWidth;
+          return { text, width };
+        });
+
+        drawColumn(cvKp, kpLines, colWidth, colWidth, false);
+        const badKp = renderMetrics('metrics-kp', kpLines, colWidth);
+
+        // HUD updates
+        document.getElementById('hud-width').textContent = colWidth + 'px';
+        document.getElementById('hud-bal-width').textContent = balancedW + 'px';
+        document.getElementById('hud-bad-greedy').textContent = badGreedy.toLocaleString();
+        document.getElementById('hud-bad-kp').textContent = badKp.toLocaleString();
+        const reduction = badGreedy > 0 ? Math.max(0, Math.round(((badGreedy - badKp) / badGreedy) * 100)) : 0;
+        document.getElementById('hud-gain').textContent = `-${reduction}%`;
+
+        // Prepare SVG using Pretexter's placeRuns + runsToSVG
+        const placed = P.placeRuns(kpLines, {
+          width: colWidth,
+          lineHeight,
+          align: { h: 'left', v: 'top' }
+        });
+        lastSvgString = P.runsToSVG(placed, { font: fontStr, fill: '#1b1813' });
+        if (document.getElementById('svg-drawer').classList.contains('open')) {
+          document.getElementById('svg-preview').innerHTML = lastSvgString;
+          document.getElementById('svg-code').textContent = lastSvgString;
+        }
+      }
+
+      // Event bindings
+      document.getElementById('col-width').addEventListener('input', (e) => {
+        colWidth = parseInt(e.target.value, 10);
+        document.getElementById('col-width-val').textContent = colWidth + 'px';
+        updateArena();
+      });
+
+      document.getElementById('font-select').addEventListener('change', (e) => {
+        const [f, lh] = e.target.value.split('|');
+        fontStr = f;
+        lineHeight = parseInt(lh, 10);
+        compileCurrentCopy();
+        updateArena();
+      });
+
+      const customArea = document.getElementById('custom-copy');
+      document.getElementById('copy-select').addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (val === 'custom') {
+          customArea.classList.add('open');
+          if (!customArea.value.trim()) customArea.value = COPIES.essay;
+          currentText = customArea.value;
+        } else {
+          customArea.classList.remove('open');
+          currentText = COPIES[val];
+        }
+        compileCurrentCopy();
+        updateArena();
+      });
+
+      customArea.addEventListener('input', () => {
+        if (document.getElementById('copy-select').value === 'custom') {
+          currentText = customArea.value || ' ';
+          compileCurrentCopy();
+          updateArena();
+        }
+      });
+
+      document.getElementById('show-slack').addEventListener('change', (e) => {
+        showSlack = e.target.checked;
+        updateArena();
+      });
+
+      document.getElementById('btn-svg').addEventListener('click', () => {
+        const drawer = document.getElementById('svg-drawer');
+        drawer.classList.toggle('open');
+        if (drawer.classList.contains('open')) {
+          document.getElementById('svg-preview').innerHTML = lastSvgString;
+          document.getElementById('svg-code').textContent = lastSvgString;
+        }
+      });
+
+      document.getElementById('btn-download-svg').addEventListener('click', () => {
+        if (!lastSvgString) return;
+        const blob = new Blob([lastSvgString], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'pretexter-knuth-plass.svg';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      try {
+        await document.fonts.ready;
+        await document.fonts.load('400 16px Inter');
+        await document.fonts.load('500 17px Fraunces');
+        P = window.pretext;
+        if (!P) throw new Error('window.pretext failed to load');
+        compileCurrentCopy();
+        updateArena();
+        document.getElementById('status').textContent =
+          'Ready — drag the Column Width slider to watch Greedy, uncapped prettyWidth, and Knuth–Plass DP update with zero DOM reflow.';
+      } catch (err) {
+        document.getElementById('status').textContent = 'Error: ' + err.message;
+        console.error(err);
+      }
+    })();
+  </script>
+</body>
+</html>

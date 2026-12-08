@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>04 · Multi-Target Studio + Live Linter — Pretexter Demo Lab</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231b1813'/><text x='16' y='24' font-family='Georgia,serif' font-size='23' font-weight='700' text-anchor='middle' fill='%23c8371c'>P</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..800&family=Inter:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./shared.css" />
+  <style>
+    .triple-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 980px) { .triple-grid { grid-template-columns: 1fr; } }
+
+    .target-card {
+      background: #fffdf8;
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .target-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 8px;
+    }
+    .target-head h3 { margin: 0; font-size: 0.98rem; }
+
+    .render-box {
+      position: relative;
+      background: var(--paper-card);
+      border: 1px dashed var(--rule);
+      border-radius: 8px;
+      overflow: hidden;
+      margin: 0 auto;
+    }
+
+    .bridge-bar {
+      margin-top: 16px;
+      background: var(--paper-2);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    @media (max-width: 820px) { .bridge-bar { grid-template-columns: 1fr; } }
+
+    .linter-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 16px;
+      margin-top: 12px;
+    }
+    @media (max-width: 900px) { .linter-grid { grid-template-columns: 1fr; } }
+
+    .lint-editor {
+      width: 100%;
+      min-height: 310px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      line-height: 1.5;
+      background: #1d1a15;
+      color: #f4efe3;
+      border: 1px solid var(--ink);
+      border-radius: 10px;
+      padding: 14px;
+      resize: vertical;
+    }
+
+    .findings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 350px;
+      overflow-y: auto;
+    }
+    .finding-card {
+      background: #fffdf8;
+      border: 1px solid var(--rule);
+      border-left-width: 4px;
+      border-radius: 10px;
+      padding: 11px 13px;
+    }
+    .finding-card.err { border-left-color: var(--accent); }
+    .finding-card.warn { border-left-color: var(--warn); }
+    .finding-card.info { border-left-color: var(--ink-3); }
+    .finding-card p { margin: 6px 0 0; font-size: 0.84rem; color: var(--ink-2); }
+    .finding-excerpt {
+      margin-top: 6px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      background: var(--paper-2);
+      padding: 4px 8px;
+      border-radius: 6px;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark">P</span>
+        <span>Pretexter Demo Lab</span>
+      </a>
+      <nav class="nav-links" aria-label="Demo Navigation">
+        <a class="nav-pill" href="./index.html">Hub</a>
+        <a class="nav-pill" href="./demo-1-orbital-flow.html">01 Orbital Flow</a>
+        <a class="nav-pill" href="./demo-2-typesetter-arena.html">02 Typesetter Arena</a>
+        <a class="nav-pill" href="./demo-3-rich-and-virtual.html">03 Rich + 10k Feed</a>
+        <a class="nav-pill" href="./demo-4-multitarget-and-linter.html" aria-current="page">04 Multi-Target + Linter</a>
+        <a class="nav-pill" href="./demo-5-poortaste-3d-shader.html">05 3D + Shaders</a>
+        <a class="nav-pill" href="./demo-6-generative-glyph-field.html">06 Glyph Material</a>
+        <a class="nav-pill" href="./demo-7-kreate-title-studio.html">07 Kreate Studio</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="kicker">Demo 04 · layoutBox + CSS Bridge + Static Footgun Linter</div>
+    <h1>Multi-Target Poster Studio &amp; Live Footgun Linter</h1>
+    <p class="lead">
+      Call <code>layoutBox()</code> once and emit identical coordinates to <strong>DOM</strong>, <strong>Canvas</strong>,
+      and <strong>SVG</strong> (even <code>vertical-rl</code> Japanese haiku). Below it, try Pretexter's real
+      <code>mcp/src/lint.ts</code> static analyzer live in the browser.
+    </p>
+
+    <!-- PANEL A: MULTI-TARGET STUDIO -->
+    <section class="panel" style="margin-top:22px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <h2>A. One <code>layoutBox()</code> → DOM · Canvas · SVG</h2>
+        <div class="tag-row">
+          <span class="api-tag">layoutBox</span>
+          <span class="api-tag">renderRunsToDOM</span>
+          <span class="api-tag">renderRunsToCanvas</span>
+          <span class="api-tag">runsToSVG</span>
+          <span class="api-tag">fitFontSize</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Preset</span>
+          <select id="box-preset">
+            <option value="poster">Editorial Poster (Latin)</option>
+            <option value="haiku">Vertical Japanese Haiku (vertical-rl)</option>
+            <option value="mixed">Multilingual Banner</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">H-Align</span>
+          <select id="align-h">
+            <option value="left">left</option>
+            <option value="center" selected>center</option>
+            <option value="right">right</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">V-Align</span>
+          <select id="align-v">
+            <option value="top">top</option>
+            <option value="middle" selected>middle</option>
+            <option value="bottom">bottom</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Mode</span>
+          <select id="writing-mode">
+            <option value="horizontal-tb" selected>horizontal-tb</option>
+            <option value="vertical-rl">vertical-rl</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Box Width</span>
+          <input type="range" id="box-w" min="180" max="300" step="2" value="250" />
+          <span class="ctrl-readout" id="box-w-val">250px</span>
+        </div>
+      </div>
+
+      <div class="triple-grid">
+        <article class="target-card">
+          <div class="target-head">
+            <h3>1. DOM (<code>renderRunsToDOM</code>)</h3>
+            <span class="badge badge-info">Positioned divs</span>
+          </div>
+          <div id="dom-stage" class="render-box"></div>
+        </article>
+
+        <article class="target-card">
+          <div class="target-head">
+            <h3>2. Canvas (<code>renderRunsToCanvas</code>)</h3>
+            <span class="badge badge-warn">2D Context</span>
+          </div>
+          <div class="render-box" style="padding:0">
+            <canvas id="cv-stage"></canvas>
+          </div>
+        </article>
+
+        <article class="target-card">
+          <div class="target-head">
+            <h3>3. SVG (<code>runsToSVG</code>)</h3>
+            <span class="badge badge-ok">Vector XML</span>
+          </div>
+          <div id="svg-stage" class="render-box"></div>
+        </article>
+      </div>
+
+      <div class="bridge-bar">
+        <div>
+          <div class="ctrl-label" style="margin-bottom:4px">CSS Bridge: Auto-Fitted Headline (<code>fitFontSize</code>)</div>
+          <div id="fitted-headline" style="font-family:var(--display);font-weight:700;color:var(--ink);line-height:1.1;white-space:nowrap">
+            Zero-reflow typography
+          </div>
+          <div class="mono-note" id="bridge-readout" style="margin-top:6px"></div>
+        </div>
+        <pre class="code-block" id="bridge-css" style="font-size:0.72rem"></pre>
+      </div>
+    </section>
+
+    <!-- PANEL B: LIVE FOOTGUN LINTER -->
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <h2>B. Live Pretext Footgun Linter (<code>pretexter/mcp/src/lint.ts</code>)</h2>
+        <span class="badge badge-ok" id="lint-summary">0 findings</span>
+      </div>
+
+      <div class="controls" style="margin-bottom:12px">
+        <span class="ctrl-label">Load Snippet</span>
+        <button type="button" class="btn btn-sm" data-snippet="resize">Buggy ResizeObserver</button>
+        <button type="button" class="btn btn-sm" data-snippet="font">system-ui + lineHeight Footguns</button>
+        <button type="button" class="btn btn-sm" data-snippet="hotloop">Hot-Loop Materialize</button>
+        <button type="button" class="btn btn-sm btn-primary" data-snippet="clean">Clean Pretexter Code</button>
+      </div>
+
+      <div class="linter-grid">
+        <textarea id="lint-input" class="lint-editor" spellcheck="false"></textarea>
+        <div class="findings-list" id="lint-results"></div>
+      </div>
+
+      <div class="status-banner" id="status">Loading fonts, Pretext engine, and Linter…</div>
+    </section>
+  </main>
+
+  <script src="../mcp/dist/pretext-browser.js"></script>
+  <script src="./linter-browser.js"></script>
+  <script>
+    (async function () {
+      let P = null;
+      let L = null;
+
+      // ================================================================
+      // PART A: Multi-Target Studio + CSS Bridge
+      // ================================================================
+      const BOX_PRESETS = {
+        poster: {
+          text: 'Measure once in Canvas, place runs cleanly anywhere.',
+          font: '500 18px Fraunces',
+          lineHeight: 26,
+          writingMode: 'horizontal-tb'
+        },
+        haiku: {
+          text: '古池や\n蛙飛びこむ\n水の音',
+          font: '500 20px "Hiragino Kaku Gothic ProN", sans-serif',
+          lineHeight: 34,
+          writingMode: 'vertical-rl'
+        },
+        mixed: {
+          text: 'AGI 春天到了. Zero reflow across DOM, Canvas & SVG.',
+          font: '500 17px Inter',
+          lineHeight: 25,
+          writingMode: 'horizontal-tb'
+        }
+      };
+
+      const BOX_H = 210;
+      let boxW = 250;
+      let currentPreset = 'poster';
+      let currentText = BOX_PRESETS.poster.text;
+      let currentFont = BOX_PRESETS.poster.font;
+      let currentLH = BOX_PRESETS.poster.lineHeight;
+      let alignH = 'center';
+      let alignV = 'middle';
+      let writingMode = 'horizontal-tb';
+
+      function renderMultiTargets() {
+        if (!P) return;
+        const isVertical = writingMode !== 'horizontal-tb';
+        const placed = P.layoutBox({
+          text: currentText,
+          font: currentFont,
+          width: boxW,
+          height: BOX_H,
+          lineHeight: currentLH,
+          align: { h: alignH, v: alignV },
+          writingMode,
+          prepare: isVertical ? { whiteSpace: 'pre-wrap' } : undefined
+        });
+
+        // 1. DOM Target
+        const domStage = document.getElementById('dom-stage');
+        domStage.innerHTML = '';
+        domStage.style.width = boxW + 'px';
+        domStage.style.height = BOX_H + 'px';
+        domStage.style.writingMode = writingMode;
+        if (!isVertical) {
+          P.renderRunsToDOM(document, domStage, placed, { font: currentFont, fill: '#1b1813' });
+        } else {
+          const offsetX = Math.max(22, (boxW - placed.blockWidth) / 2);
+          const shifted = {
+            ...placed,
+            runs: placed.runs.map((r) => ({ ...r, x: r.x + offsetX, y: r.y + 12 }))
+          };
+          P.renderRunsToDOM(document, domStage, shifted, { font: currentFont, fill: '#1b1813' });
+        }
+
+        // 2. Canvas Target
+        const cv = document.getElementById('cv-stage');
+        const dpr = window.devicePixelRatio || 1;
+        cv.width = Math.round(boxW * dpr);
+        cv.height = Math.round(BOX_H * dpr);
+        cv.style.width = boxW + 'px';
+        cv.style.height = BOX_H + 'px';
+        const ctx = cv.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#faf7f0';
+        ctx.fillRect(0, 0, boxW, BOX_H);
+
+        if (!isVertical) {
+          P.renderRunsToCanvas(ctx, placed, { font: currentFont, fill: '#1b1813' });
+        } else {
+          // Draw vertical column runs cleanly downward per grapheme on Canvas
+          const offsetX = Math.max(22, (boxW - placed.blockWidth) / 2);
+          ctx.font = currentFont;
+          ctx.fillStyle = '#1b1813';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          const step = 22;
+          for (const r of placed.runs) {
+            const chars = Array.from(r.text);
+            for (let ci = 0; ci < chars.length; ci++) {
+              ctx.fillText(chars[ci], r.x + offsetX + currentLH * 0.5, r.y + ci * step + 12);
+            }
+          }
+          ctx.textAlign = 'left';
+        }
+
+        // 3. SVG Target
+        const svgStage = document.getElementById('svg-stage');
+        svgStage.style.width = boxW + 'px';
+        svgStage.style.height = BOX_H + 'px';
+        const svgLayout = !isVertical
+          ? placed
+          : {
+              ...placed,
+              runs: placed.runs.map((r) => ({ ...r, x: r.x + Math.max(22, (boxW - placed.blockWidth) / 2) + currentLH * 0.5, y: r.y + 12 }))
+            };
+        const svgMarkup = P.runsToSVG(svgLayout, { font: currentFont, fill: '#1b1813' });
+        svgStage.innerHTML = svgMarkup;
+        const svgEl = svgStage.querySelector('svg');
+        if (svgEl) {
+          svgEl.setAttribute('width', String(boxW));
+          svgEl.setAttribute('height', String(BOX_H));
+          svgEl.setAttribute('viewBox', `0 0 ${Math.max(boxW, placed.blockWidth)} ${Math.max(BOX_H, placed.blockHeight)}`);
+        }
+
+        // CSS Bridge strip: fitFontSize + intrinsicSizes + toClamp + cssVars
+        const headline = 'Zero-reflow typography';
+        const fitted = P.fitFontSize((sz) => {
+          const h = P.prepare(headline, `700 ${sz}px Fraunces`);
+          return P.measureLineStats(h, boxW - 12).lineCount <= 1;
+        }, { min: 14, max: 44 });
+
+        const headlineEl = document.getElementById('fitted-headline');
+        headlineEl.style.fontSize = fitted + 'px';
+
+        const pText = P.prepare(currentText, currentFont);
+        const natW = P.measureNaturalWidth(pText);
+        const words = currentText.trim().split(/\s+/).filter(Boolean);
+        const widestWord = words.reduce((m, w) => Math.max(m, P.measureNaturalWidth(P.prepare(w, currentFont))), 0);
+        const wrappedMax = P.measureLineStats(pText, boxW).maxLineWidth;
+        const intr = P.intrinsicSizes({ naturalWidth: natW, widestWord, wrappedMax });
+        const clampRule = P.toClamp(16, Number((fitted / 10).toFixed(2)), fitted);
+        const vars = P.cssVars(placed);
+
+        document.getElementById('bridge-readout').textContent =
+          `fitted=${fitted}px · min-content=${Math.round(intr.minContent)}px · max-content=${Math.round(intr.maxContent)}px`;
+        document.getElementById('bridge-css').textContent =
+          `font-size: ${clampRule};\n` +
+          Object.entries(vars).map(([k, v]) => `${k}: ${v};`).join('\n');
+      }
+
+      document.getElementById('box-preset').addEventListener('change', (e) => {
+        currentPreset = e.target.value;
+        const p = BOX_PRESETS[currentPreset];
+        currentText = p.text;
+        currentFont = p.font;
+        currentLH = p.lineHeight;
+        writingMode = p.writingMode;
+        document.getElementById('writing-mode').value = writingMode;
+        renderMultiTargets();
+      });
+
+      document.getElementById('align-h').addEventListener('change', (e) => {
+        alignH = e.target.value;
+        renderMultiTargets();
+      });
+      document.getElementById('align-v').addEventListener('change', (e) => {
+        alignV = e.target.value;
+        renderMultiTargets();
+      });
+      document.getElementById('writing-mode').addEventListener('change', (e) => {
+        writingMode = e.target.value;
+        renderMultiTargets();
+      });
+      document.getElementById('box-w').addEventListener('input', (e) => {
+        boxW = parseInt(e.target.value, 10);
+        document.getElementById('box-w-val').textContent = boxW + 'px';
+        renderMultiTargets();
+      });
+
+      // ================================================================
+      // PART B: Live Pretext Footgun Linter
+      // ================================================================
+      const SNIPPETS = {
+        resize:
+`import { prepare, layout } from '@chenglou/pretext'
+
+const ro = new ResizeObserver((entries) => {
+  const width = entries[0].contentRect.width
+  // Oops: re-preparing inside ResizeObserver!
+  const handle = prepare(articleText, '16px Inter')
+  const { height } = layout(handle, width, 24, { letterSpacing: 0.5 })
+  card.style.height = height + 'px'
+})`,
+        font:
+`import { prepareWithSegments, layoutWithLines } from '@chenglou/pretext'
+
+// Oops: system-ui drifts on macOS, and lineHeight is horizontal-only!
+const h = prepareWithSegments(title, '500 18px system-ui', { lineHeight: 26 })
+const out = layoutWithLines(h, 300, 1.5)`,
+        hotloop:
+`import { prepare, layoutWithLines, walkLineRanges, materializeLineRange } from '@chenglou/pretext'
+
+const handle = prepare('Measure once, render cleanly', '16px Inter')
+// Oops: prepare() handle has no segments, and materializing inside walkLineRanges!
+walkLineRanges(handle, 240, (range) => {
+  const line = materializeLineRange(handle, range)
+  console.log(line.text)
+})
+const all = layoutWithLines(handle, 240, 22)`,
+        clean:
+`import { prepareWithSegments, walkLineRanges, layoutWithLines } from '@chenglou/pretext'
+
+// Cold path: named font + letterSpacing synced to CSS
+const FONT = '500 16px Inter'
+const LINE_HEIGHT = 24
+const prepared = prepareWithSegments(bodyText, FONT, { letterSpacing: 0.2 })
+
+// Hot path: probe widths with walkLineRanges, materialize once
+function relayout(maxWidth) {
+  let lines = 0
+  walkLineRanges(prepared, maxWidth, () => { lines += 1 })
+  return layoutWithLines(prepared, maxWidth, LINE_HEIGHT)
+}`
+      };
+
+      const lintInput = document.getElementById('lint-input');
+      const lintResults = document.getElementById('lint-results');
+      const lintSummary = document.getElementById('lint-summary');
+
+      function runLiveLint() {
+        if (!L) return;
+        const findings = L.lint(lintInput.value);
+        if (findings.length === 0) {
+          lintSummary.className = 'badge badge-ok';
+          lintSummary.textContent = '0 findings · clean!';
+          lintResults.innerHTML =
+            `<div class="finding-card" style="border-left-color:var(--ok)">` +
+            `<span class="badge badge-ok">Pass</span> <strong>No Pretext footguns detected</strong>` +
+            `<p>Prepare stays off the hot path, uses a concrete named font, passes px lineHeight at layout time, and avoids hot-loop materialization.</p>` +
+            `</div>`;
+          return;
+        }
+
+        lintSummary.className = 'badge badge-err';
+        lintSummary.textContent = `${findings.length} finding${findings.length > 1 ? 's' : ''}`;
+        lintResults.innerHTML = findings.map((f) => {
+          const cls = f.severity === 'error' ? 'err' : f.severity === 'warning' ? 'warn' : 'info';
+          const bCls = f.severity === 'error' ? 'badge-err' : f.severity === 'warning' ? 'badge-warn' : 'badge-info';
+          return (
+            `<div class="finding-card ${cls}">` +
+            `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">` +
+            `<strong>${f.title}</strong>` +
+            `<span class="badge ${bCls}">${f.severity} · L${f.line}:${f.column}</span>` +
+            `</div>` +
+            `<div class="finding-excerpt">${escapeHtml(f.excerpt)}</div>` +
+            `<p><strong>Fix:</strong> ${escapeHtml(f.fix)}</p>` +
+            `</div>`
+          );
+        }).join('');
+      }
+
+      function escapeHtml(s) {
+        return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      }
+
+      lintInput.addEventListener('input', runLiveLint);
+      document.querySelectorAll('[data-snippet]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-snippet');
+          lintInput.value = SNIPPETS[key];
+          runLiveLint();
+        });
+      });
+
+      try {
+        await document.fonts.ready;
+        await document.fonts.load('500 18px Fraunces');
+        await document.fonts.load('700 24px Fraunces');
+        await document.fonts.load('500 17px Inter');
+        P = window.pretext;
+        L = window.pretexterLinter;
+        if (!P || !L) throw new Error('Pretext or Linter bundle failed to load');
+
+        renderMultiTargets();
+        lintInput.value = SNIPPETS.resize;
+        runLiveLint();
+
+        document.getElementById('status').textContent =
+          'Ready — DOM, Canvas, and SVG share one layoutBox() pass, and the live linter runs mcp/src/lint.ts rules directly.';
+      } catch (err) {
+        document.getElementById('status').textContent = 'Error: ' + err.message;
+        console.error(err);
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>05 · POOR TASTE 3D + GLSL Shaders — Pretexter Demo Lab</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231b1813'/><text x='16' y='24' font-family='Georgia,serif' font-size='23' font-weight='700' text-anchor='middle' fill='%23c8371c'>P</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..800&family=Inter:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./shared.css" />
+  <style>
+    .gl-stage {
+      width: 100%;
+      height: 590px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--ink);
+      background: #12100d;
+      position: relative;
+      touch-action: none;
+    }
+    #gl-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #gl-canvas.dragging { cursor: grabbing; }
+    .stage-overlay-hint {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(18, 16, 13, 0.72);
+      color: #f4efe3;
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+    }
+    .copy-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .copy-bar input {
+      flex: 1;
+      min-width: 240px;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark">P</span>
+        <span>Pretexter Demo Lab</span>
+      </a>
+      <nav class="nav-links" aria-label="Demo Navigation">
+        <a class="nav-pill" href="./index.html">Hub</a>
+        <a class="nav-pill" href="./demo-1-orbital-flow.html">01 Orbital Flow</a>
+        <a class="nav-pill" href="./demo-2-typesetter-arena.html">02 Typesetter Arena</a>
+        <a class="nav-pill" href="./demo-3-rich-and-virtual.html">03 Rich + 10k Feed</a>
+        <a class="nav-pill" href="./demo-4-multitarget-and-linter.html">04 Multi-Target + Linter</a>
+        <a class="nav-pill" href="./demo-5-poortaste-3d-shader.html" aria-current="page">05 3D + Shaders</a>
+        <a class="nav-pill" href="./demo-6-generative-glyph-field.html">06 Glyph Material</a>
+        <a class="nav-pill" href="./demo-7-kreate-title-studio.html">07 Kreate Studio</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="kicker">Demo 05 · POOR TASTE · Three.js + Custom GLSL + Pretext 3D Projection</div>
+    <h1>3D Reactive Typography &amp; Space-Type Cylinder</h1>
+    <p class="lead">
+      Typography as a live WebGL computational system. In <strong>3D Silhouette Flow</strong>, Three.js projects a
+      rotating 3D sculpture through the perspective camera every frame while Pretext streams text cleanly through the
+      remaining screen-space gaps behind a custom GLSL chromatic-warp shader. Flip to <strong>Space Type Cylinder</strong>
+      for nested counter-rotating kinetic cylinders packed via <code>fitFontSize()</code>.
+    </p>
+
+    <div class="hud" aria-live="polite">
+      <div class="hud-chip"><span class="hud-label">prepareWithSegments</span><span class="hud-val" id="hud-prep">0</span></div>
+      <div class="hud-chip"><span class="hud-label">3D Slots / Frame</span><span class="hud-val" id="hud-slots">0</span></div>
+      <div class="hud-chip"><span class="hud-label">Pretext Layout</span><span class="hud-val ok" id="hud-ms">0.00 ms</span></div>
+      <div class="hud-chip"><span class="hud-label">WebGL FPS</span><span class="hud-val accent" id="hud-fps">60</span></div>
+      <div class="hud-chip"><span class="hud-label">DOM Reflows</span><span class="hud-val ok">0</span></div>
+    </div>
+
+    <section class="panel">
+      <div class="controls">
+        <div class="ctrl-group">
+          <span class="ctrl-label">3D Mode</span>
+          <div class="seg" role="group" aria-label="3D Mode">
+            <button type="button" id="btn-mode-flow" aria-pressed="true" class="accent-active">3D Silhouette Flow</button>
+            <button type="button" id="btn-mode-cyl" aria-pressed="false">Space Type Cylinder</button>
+          </div>
+        </div>
+
+        <div class="ctrl-group" id="sculpture-group">
+          <span class="ctrl-label">Sculpture</span>
+          <select id="sculpture-select">
+            <option value="knot">Torus Knot (2,3)</option>
+            <option value="ico">Faceted Icosahedron (Convex Hull)</option>
+            <option value="ribbon">Twisted Lissajous Tube</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Palette</span>
+          <select id="theme-select">
+            <option value="noir">Brutalist Noir</option>
+            <option value="acid">Acid Editorial</option>
+            <option value="paper">Warm Paper</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Shader Warp</span>
+          <input type="range" id="warp-slider" min="0" max="100" value="28" />
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">RGB Split</span>
+          <input type="range" id="rgb-slider" min="0" max="100" value="35" />
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Spin</span>
+          <input type="range" id="spin-slider" min="0" max="100" value="42" />
+        </div>
+
+        <label class="check-pill" id="debug-label">
+          <input type="checkbox" id="show-occlusion" />
+          Show 3D Occlusion Slots
+        </label>
+      </div>
+
+      <div class="gl-stage" id="gl-stage">
+        <canvas id="gl-canvas"></canvas>
+        <div class="stage-overlay-hint">Drag to orbit 3D · Hover to bend GLSL shader field</div>
+      </div>
+
+      <div class="copy-bar">
+        <span class="ctrl-label">Live Copy</span>
+        <input type="text" id="live-copy" value="POOR TASTE // TEXT AS PHYSICAL MATERIAL // ZERO DOM REFLOW // PRETEXT × THREE.JS" />
+        <button type="button" class="btn btn-sm" id="btn-reset-rot">Reset Camera</button>
+      </div>
+
+      <div class="status-banner" id="status">Loading fonts, Three.js, and Pretext engine…</div>
+    </section>
+  </main>
+
+  <script src="../mcp/dist/pretext-browser.js"></script>
+  <script type="module">
+    import * as THREE from './vendor/three.module.js';
+
+    (async function () {
+      const THEMES = {
+        noir: {
+          bg: '#12100d',
+          fg: '#f4efe3',
+          accent: '#e24a2b',
+          meshColor: '#d9d0be',
+          emissive: '#3b150c',
+          slotFill: 'rgba(226, 74, 43, 0.16)',
+          slotStroke: 'rgba(226, 74, 43, 0.55)'
+        },
+        acid: {
+          bg: '#0c1110',
+          fg: '#d8ff4d',
+          accent: '#ff4d2e',
+          meshColor: '#b9f53b',
+          emissive: '#102818',
+          slotFill: 'rgba(216, 255, 77, 0.12)',
+          slotStroke: 'rgba(216, 255, 77, 0.45)'
+        },
+        paper: {
+          bg: '#f4efe3',
+          fg: '#1b1813',
+          accent: '#c8371c',
+          meshColor: '#25211a',
+          emissive: '#3d150b',
+          slotFill: 'rgba(200, 55, 28, 0.11)',
+          slotStroke: 'rgba(200, 55, 28, 0.45)'
+        }
+      };
+
+      const BASE_MANIFESTO =
+        "Typography escapes the flat box when words negotiate with three-dimensional form. Here Three.js projects a rotating sculptural volume through a perspective camera on every tick while Pretext streams cached segment widths into the exact leftover screen-space channels. No CSS float hacks, no DOM nodes, no layout thrash — only pure geometry, custom GLSL chromatic warp, and deterministic line breaks. ";
+
+      let P = null;
+      let preparedManifesto = null;
+      let prepareCount = 0;
+
+      let activeMode = 'flow'; // 'flow' | 'cylinder'
+      let sculptureType = 'knot';
+      let themeKey = 'noir';
+      let showOcclusion = false;
+      let warpAmt = 0.28;
+      let rgbAmt = 0.35;
+      let spinAmt = 0.42;
+
+      const FONT_FLOW = '500 17px Inter';
+      const LINE_H = 24;
+
+      const stageEl = document.getElementById('gl-stage');
+      const canvasEl = document.getElementById('gl-canvas');
+      const hudPrep = document.getElementById('hud-prep');
+      const hudSlots = document.getElementById('hud-slots');
+      const hudMs = document.getElementById('hud-ms');
+      const hudFps = document.getElementById('hud-fps');
+      const statusEl = document.getElementById('status');
+
+      let stageW = 960;
+      let stageH = 590;
+
+      // Offscreen 2D canvases for Pretext textures
+      const flowCanvas = document.createElement('canvas');
+      const flowCtx = flowCanvas.getContext('2d');
+      const flowTex = new THREE.CanvasTexture(flowCanvas);
+      flowTex.minFilter = THREE.LinearFilter;
+      flowTex.magFilter = THREE.LinearFilter;
+      flowTex.colorSpace = THREE.SRGBColorSpace;
+
+      const cylCanvas = document.createElement('canvas');
+      cylCanvas.width = 2048;
+      cylCanvas.height = 1024;
+      const cylCtx = cylCanvas.getContext('2d');
+      const cylTex = new THREE.CanvasTexture(cylCanvas);
+      cylTex.wrapS = THREE.RepeatWrapping;
+      cylTex.wrapT = THREE.ClampToEdgeWrapping;
+      cylTex.colorSpace = THREE.SRGBColorSpace;
+
+      // Three.js Scene Setup
+      const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 50);
+      camera.position.set(0, 0, 5.2);
+
+      // Lights for 3D sculpture
+      const ambLight = new THREE.AmbientLight(0xffffff, 0.55);
+      scene.add(ambLight);
+      const keyLight = new THREE.DirectionalLight(0xfff1dc, 2.2);
+      keyLight.position.set(3.5, 4.2, 5.0);
+      scene.add(keyLight);
+      const rimLight = new THREE.DirectionalLight(0xc8371c, 1.9);
+      rimLight.position.set(-4.0, -2.5, 2.0);
+      scene.add(rimLight);
+
+      // Custom GLSL Backdrop Shader (Mode A)
+      const backdropUniforms = {
+        uTex: { value: flowTex },
+        uTime: { value: 0 },
+        uPointer: { value: new THREE.Vector2(0.5, 0.5) },
+        uWarp: { value: warpAmt },
+        uChromatic: { value: rgbAmt },
+        uIsLight: { value: 0.0 }
+      };
+
+      const backdropMat = new THREE.ShaderMaterial({
+        uniforms: backdropUniforms,
+        depthWrite: false,
+        depthTest: false,
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uTex;
+          uniform float uTime;
+          uniform vec2 uPointer;
+          uniform float uWarp;
+          uniform float uChromatic;
+          uniform float uIsLight;
+          varying vec2 vUv;
+
+          float hash(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+          }
+
+          void main() {
+            vec2 uv = vUv;
+            vec2 delta = uv - uPointer;
+            float dist = length(delta);
+            float ripple = sin(dist * 24.0 - uTime * 3.4) * exp(-dist * 3.2);
+            vec2 offset = normalize(delta + 0.0001) * ripple * 0.018 * uWarp;
+            uv += offset;
+
+            float chroma = (0.0018 + 0.0045 * ripple) * uChromatic;
+            float r = texture2D(uTex, uv + vec2(chroma, 0.0)).r;
+            float g = texture2D(uTex, uv).g;
+            float b = texture2D(uTex, uv - vec2(chroma, 0.0)).b;
+            vec3 col = vec3(r, g, b);
+
+            float grain = (hash(uv * 800.0 + fract(uTime)) - 0.5) * 0.035;
+            float scan = 1.0 - 0.025 * sin(uv.y * 520.0);
+            col = clamp(col * scan + grain * (uIsLight > 0.5 ? 0.5 : 1.0), 0.0, 1.0);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+
+      const backdropMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), backdropMat);
+      backdropMesh.position.set(0, 0, -2.0);
+      backdropMesh.renderOrder = -1;
+      scene.add(backdropMesh);
+
+      // 3D Sculptures (Mode A)
+      const sculptureGroup = new THREE.Group();
+      scene.add(sculptureGroup);
+
+      const meshMaterial = new THREE.MeshStandardMaterial({
+        color: 0xd9d0be,
+        metalness: 0.72,
+        roughness: 0.24,
+        flatShading: false
+      });
+
+      // Parametric Torus Knot (p=2, q=3, radius=1.08, tube=0.33)
+      const knotGeo = new THREE.TorusKnotGeometry(1.08, 0.33, 150, 28, 2, 3);
+      const knotMesh = new THREE.Mesh(knotGeo, meshMaterial);
+
+      // Faceted Icosahedron
+      const icoGeo = new THREE.IcosahedronGeometry(1.42, 0);
+      const icoMat = meshMaterial.clone();
+      icoMat.flatShading = true;
+      const icoMesh = new THREE.Mesh(icoGeo, icoMat);
+      const icoWire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(icoGeo),
+        new THREE.LineBasicMaterial({ color: 0xe24a2b })
+      );
+      icoMesh.add(icoWire);
+
+      // Twisted Lissajous Ribbon Tube
+      const ribbonPts = [];
+      const RIBBON_SAMPLES = 96;
+      for (let i = 0; i < RIBBON_SAMPLES; i++) {
+        const t = (i / RIBBON_SAMPLES) * Math.PI * 2;
+        ribbonPts.push(new THREE.Vector3(
+          Math.sin(t) * 1.45 + 0.38 * Math.cos(3 * t),
+          Math.cos(2 * t) * 1.15,
+          Math.sin(3 * t) * 0.75
+        ));
+      }
+      const ribbonCurve = new THREE.CatmullRomCurve3(ribbonPts, true);
+      const ribbonGeo = new THREE.TubeGeometry(ribbonCurve, 140, 0.26, 20, true);
+      const ribbonMesh = new THREE.Mesh(ribbonGeo, meshMaterial);
+
+      sculptureGroup.add(knotMesh);
+      sculptureGroup.add(icoMesh);
+      sculptureGroup.add(ribbonMesh);
+
+      function syncActiveSculpture() {
+        knotMesh.visible = sculptureType === 'knot';
+        icoMesh.visible = sculptureType === 'ico';
+        ribbonMesh.visible = sculptureType === 'ribbon';
+      }
+      syncActiveSculpture();
+
+      // Mode B: Nested Counter-Rotating Space Type Cylinders (Custom GLSL ShaderMaterial)
+      const cylinderGroup = new THREE.Group();
+      scene.add(cylinderGroup);
+      cylinderGroup.visible = false;
+
+      function makeCylinderMaterial(speedMul, radiusScale) {
+        return new THREE.ShaderMaterial({
+          uniforms: {
+            uTex: { value: cylTex },
+            uTime: { value: 0 },
+            uTwist: { value: 0.45 * radiusScale },
+            uWarp: { value: warpAmt },
+            uChromatic: { value: rgbAmt },
+            uSpeed: { value: speedMul }
+          },
+          transparent: true,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          vertexShader: `
+            uniform float uTime;
+            uniform float uTwist;
+            uniform float uWarp;
+            uniform float uSpeed;
+            varying vec2 vUv;
+            varying float vWave;
+            void main() {
+              vUv = uv;
+              vec3 pos = position;
+              float angle = pos.y * uTwist + sin(uTime * uSpeed + pos.y * 2.2) * 0.35 * uWarp;
+              float c = cos(angle);
+              float s = sin(angle);
+              vec2 xz = vec2(pos.x * c - pos.z * s, pos.x * s + pos.z * c);
+              pos.x = xz.x;
+              pos.z = xz.y;
+              float radialPulse = 1.0 + 0.08 * uWarp * sin(pos.y * 4.0 - uTime * 3.0);
+              pos.x *= radialPulse;
+              pos.z *= radialPulse;
+              vWave = sin(uv.x * 12.0 + uTime * 2.0);
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform sampler2D uTex;
+            uniform float uChromatic;
+            varying vec2 vUv;
+            varying float vWave;
+            void main() {
+              float shift = 0.003 * uChromatic * (0.5 + 0.5 * vWave);
+              vec4 rS = texture2D(uTex, vUv + vec2(shift, 0.0));
+              vec4 gS = texture2D(uTex, vUv);
+              vec4 bS = texture2D(uTex, vUv - vec2(shift, 0.0));
+              float alpha = max(gS.a, max(rS.a, bS.a));
+              if (alpha < 0.05) discard;
+              vec3 col = vec3(rS.r, gS.g, bS.b);
+              float depthShade = gl_FrontFacing ? 1.0 : 0.28;
+              gl_FragColor = vec4(col * depthShade, alpha * (gl_FrontFacing ? 0.96 : 0.42));
+            }
+          `
+        });
+      }
+
+      const cylConfigs = [
+        { r: 1.75, h: 2.35, speed: 0.7, dir: 1 },
+        { r: 1.24, h: 2.65, speed: 1.15, dir: -1 },
+        { r: 0.76, h: 2.95, speed: 1.6, dir: 1 }
+      ];
+      const cylMeshes = cylConfigs.map((cfg, idx) => {
+        const geo = new THREE.CylinderGeometry(cfg.r, cfg.r, cfg.h, 80, 28, true);
+        const mat = makeCylinderMaterial(cfg.speed * cfg.dir, idx === 1 ? -1.0 : 1.0);
+        const m = new THREE.Mesh(geo, mat);
+        cylinderGroup.add(m);
+        return { mesh: m, mat, cfg };
+      });
+
+      // Cold Path: Prepare Manifesto + Pack Cylinder Texture with Pretext
+      function compileManifesto() {
+        if (!P) return;
+        const userLine = (document.getElementById('live-copy').value || '').trim();
+        const combined = userLine
+          ? `${userLine} — ${BASE_MANIFESTO} ${userLine} — ${BASE_MANIFESTO}`
+          : BASE_MANIFESTO + BASE_MANIFESTO;
+        preparedManifesto = P.prepareWithSegments(combined, FONT_FLOW);
+        prepareCount += 1;
+        hudPrep.textContent = String(prepareCount);
+      }
+
+      function buildCylinderTexture() {
+        if (!P) return;
+        const theme = THEMES[themeKey];
+        const W = cylCanvas.width;
+        const H = cylCanvas.height;
+        cylCtx.clearRect(0, 0, W, H);
+
+        const rawCopy = (document.getElementById('live-copy').value || 'POOR TASTE // PRETEXT').trim();
+        const chunks = rawCopy.split('//').map((s) => s.trim()).filter(Boolean);
+        const bands = [
+          { text: (chunks[0] || 'POOR TASTE') + ' · ', weight: 800, family: 'Fraunces', color: theme.fg, y: 120, h: 170 },
+          { text: (chunks[1] || 'TEXT AS PHYSICAL MATERIAL') + ' · ', weight: 700, family: '"Space Mono"', color: theme.accent, y: 310, h: 120 },
+          { text: (chunks[2] || 'ZERO DOM REFLOW · THREE.JS') + ' · ', weight: 700, family: 'Inter', color: theme.fg, y: 470, h: 165 },
+          { text: (chunks[3] || 'PRETEXT × GLSL SHADERS') + ' · ', weight: 800, family: 'Fraunces', color: theme.accent, y: 665, h: 155 },
+          { text: rawCopy + ' · ', weight: 700, family: '"Space Mono"', color: theme.fg, y: 850, h: 110 }
+        ];
+
+        for (const band of bands) {
+          // Use Pretext fitFontSize + measureNaturalWidth to size each cylinder ring cleanly
+          const sz = P.fitFontSize((s) => {
+            const p = P.prepare(band.text, `${band.weight} ${s}px ${band.family}`);
+            return P.measureNaturalWidth(p) <= W * 0.52;
+          }, { min: 32, max: Math.round(band.h * 0.78) });
+
+          const bandFont = `${band.weight} ${sz}px ${band.family}`;
+          const unitW = Math.max(40, P.measureNaturalWidth(P.prepare(band.text, bandFont)));
+          const repeats = Math.max(1, Math.ceil(W / unitW));
+          const stretchStep = W / repeats;
+
+          cylCtx.font = bandFont;
+          cylCtx.fillStyle = band.color;
+          cylCtx.textBaseline = 'middle';
+          for (let r = 0; r < repeats; r++) {
+            cylCtx.fillText(band.text, r * stretchStep, band.y + band.h * 0.5);
+          }
+
+          // Crisp hairline rule between bands
+          cylCtx.fillStyle = theme.accent;
+          cylCtx.globalAlpha = 0.35;
+          cylCtx.fillRect(0, band.y + band.h - 4, W, 2);
+          cylCtx.globalAlpha = 1.0;
+        }
+        cylTex.needsUpdate = true;
+      }
+
+      // 3D Geometry -> 2D Screen-Space Projection Helpers
+      const tmpVec = new THREE.Vector3();
+      const tmpView = new THREE.Vector3();
+
+      function projectTorusKnotCircles(mesh, focalPx) {
+        const circles = [];
+        const p = 2;
+        const q = 3;
+        const radius = 1.08;
+        const tube = 0.36;
+        const N = 84;
+        for (let i = 0; i < N; i++) {
+          const u = (i / N) * Math.PI * 2 * p;
+          const cu = Math.cos(u);
+          const su = Math.sin(u);
+          const cs = Math.cos((q / p) * u);
+          tmpVec.set(
+            radius * (2 + cs) * 0.5 * cu,
+            radius * (2 + cs) * 0.5 * su,
+            radius * Math.sin((q / p) * u) * 0.5
+          );
+          tmpVec.applyMatrix4(mesh.matrixWorld);
+          tmpView.copy(tmpVec).applyMatrix4(camera.matrixWorldInverse);
+          const distZ = Math.max(0.5, -tmpView.z);
+          tmpVec.project(camera);
+          const sx = (tmpVec.x * 0.5 + 0.5) * stageW;
+          const sy = (-tmpVec.y * 0.5 + 0.5) * stageH;
+          const sr = (tube * focalPx) / distZ;
+          circles.push({ x: sx, y: sy, r: sr });
+        }
+        return circles;
+      }
+
+      function projectRibbonCircles(mesh, focalPx) {
+        const circles = [];
+        const N = 84;
+        const tube = 0.29;
+        for (let i = 0; i < N; i++) {
+          const pt = ribbonCurve.getPointAt(i / N);
+          tmpVec.copy(pt).applyMatrix4(mesh.matrixWorld);
+          tmpView.copy(tmpVec).applyMatrix4(camera.matrixWorldInverse);
+          const distZ = Math.max(0.5, -tmpView.z);
+          tmpVec.project(camera);
+          circles.push({
+            x: (tmpVec.x * 0.5 + 0.5) * stageW,
+            y: (-tmpVec.y * 0.5 + 0.5) * stageH,
+            r: (tube * focalPx) / distZ
+          });
+        }
+        return circles;
+      }
+
+      function projectIcosahedronHull(mesh) {
+        const pos = icoGeo.attributes.position;
+        const pts = [];
+        for (let i = 0; i < pos.count; i++) {
+          tmpVec.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld).project(camera);
+          pts.push({
+            x: (tmpVec.x * 0.5 + 0.5) * stageW,
+            y: (-tmpVec.y * 0.5 + 0.5) * stageH
+          });
+        }
+        // Monotone chain convex hull
+        pts.sort((a, b) => a.x - b.x || a.y - b.y);
+        const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+        const lower = [];
+        for (const p of pts) {
+          while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+          lower.push(p);
+        }
+        const upper = [];
+        for (let i = pts.length - 1; i >= 0; i--) {
+          const p = pts[i];
+          while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+          upper.push(p);
+        }
+        lower.pop();
+        upper.pop();
+        return lower.concat(upper);
+      }
+
+      function hullBlockedSpan(hull, yTop, yBot) {
+        let minX = Infinity;
+        let maxX = -Infinity;
+        const n = hull.length;
+        for (const v of hull) {
+          if (v.y >= yTop && v.y <= yBot) {
+            minX = Math.min(minX, v.x);
+            maxX = Math.max(maxX, v.x);
+          }
+        }
+        for (const ySample of [yTop, (yTop + yBot) * 0.5, yBot]) {
+          for (let i = 0; i < n; i++) {
+            const a = hull[i];
+            const b = hull[(i + 1) % n];
+            if ((a.y <= ySample && b.y >= ySample) || (b.y <= ySample && a.y >= ySample)) {
+              const dy = b.y - a.y;
+              if (Math.abs(dy) > 1e-4) {
+                const ix = a.x + ((ySample - a.y) / dy) * (b.x - a.x);
+                minX = Math.min(minX, ix);
+                maxX = Math.max(maxX, ix);
+              }
+            }
+          }
+        }
+        if (minX === Infinity) return [];
+        return [[minX - 18, maxX + 18]];
+      }
+
+      function carveSlotsFromBlocked(colLeft, colRight, blocked) {
+        if (!blocked.length) return [[colLeft, colRight - colLeft]];
+        blocked.sort((a, b) => a[0] - b[0]);
+        const merged = [];
+        for (const seg of blocked) {
+          if (!merged.length || seg[0] > merged[merged.length - 1][1]) {
+            merged.push([seg[0], seg[1]]);
+          } else {
+            merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], seg[1]);
+          }
+        }
+        const slots = [];
+        let cur = colLeft;
+        for (const [b0, b1] of merged) {
+          if (b0 - cur >= 54) slots.push([cur, b0 - cur]);
+          cur = Math.max(cur, b1);
+        }
+        if (colRight - cur >= 54) slots.push([cur, colRight - cur]);
+        return slots;
+      }
+
+      function carveCircleBlocked(circles, yTop, yBot) {
+        const blocked = [];
+        for (let i = 0; i < circles.length; i++) {
+          const c = circles[i];
+          const padR = c.r + 14;
+          const yMid = Math.max(yTop, Math.min(c.y, yBot));
+          let maxHalf = 0;
+          for (const dy of [Math.abs(yMid - c.y), Math.abs(yTop - c.y), Math.abs(yBot - c.y)]) {
+            if (dy < padR) {
+              const h = Math.sqrt(padR * padR - dy * dy);
+              if (h > maxHalf) maxHalf = h;
+            }
+          }
+          if (maxHalf > 0) blocked.push([c.x - maxHalf, c.x + maxHalf]);
+        }
+        return blocked;
+      }
+
+      function resizeViewport() {
+        const rect = stageEl.getBoundingClientRect();
+        stageW = Math.max(360, Math.round(rect.width));
+        stageH = 590;
+        renderer.setSize(stageW, stageH, false);
+        camera.aspect = stageW / stageH;
+        camera.updateProjectionMatrix();
+
+        // Match backdrop plane exactly to camera frustum at z = -2.0
+        const dist = camera.position.z - backdropMesh.position.z;
+        const frustumH = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * dist;
+        const frustumW = frustumH * camera.aspect;
+        backdropMesh.scale.set(frustumW, frustumH, 1);
+
+        const texDpr = Math.min(2, window.devicePixelRatio || 1);
+        flowCanvas.width = Math.round(stageW * texDpr);
+        flowCanvas.height = Math.round(stageH * texDpr);
+        flowCtx.setTransform(texDpr, 0, 0, texDpr, 0, 0);
+      }
+
+      function applyTheme() {
+        const t = THEMES[themeKey];
+        scene.background = new THREE.Color(t.bg);
+        meshMaterial.color.set(t.meshColor);
+        meshMaterial.emissive.set(t.emissive);
+        icoMat.color.set(t.meshColor);
+        icoMat.emissive.set(t.emissive);
+        backdropUniforms.uIsLight.value = themeKey === 'paper' ? 1.0 : 0.0;
+        buildCylinderTexture();
+      }
+
+      // Orbit drag + pointer tracking
+      let rotVelX = 0.25;
+      let rotVelY = 0.45;
+      let dragState = { active: false, lastX: 0, lastY: 0 };
+
+      canvasEl.addEventListener('pointerdown', (e) => {
+        dragState.active = true;
+        dragState.lastX = e.clientX;
+        dragState.lastY = e.clientY;
+        canvasEl.classList.add('dragging');
+        canvasEl.setPointerCapture(e.pointerId);
+      });
+      canvasEl.addEventListener('pointermove', (e) => {
+        const rect = canvasEl.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / Math.max(1, rect.width);
+        const ny = 1.0 - (e.clientY - rect.top) / Math.max(1, rect.height);
+        backdropUniforms.uPointer.value.set(nx, ny);
+        if (dragState.active) {
+          const dx = e.clientX - dragState.lastX;
+          const dy = e.clientY - dragState.lastY;
+          dragState.lastX = e.clientX;
+          dragState.lastY = e.clientY;
+          sculptureGroup.rotation.y += dx * 0.008;
+          sculptureGroup.rotation.x += dy * 0.008;
+          cylinderGroup.rotation.y += dx * 0.008;
+          cylinderGroup.rotation.x += dy * 0.006;
+        }
+      });
+      canvasEl.addEventListener('pointerup', () => {
+        dragState.active = false;
+        canvasEl.classList.remove('dragging');
+      });
+
+      // UI Event Bindings
+      function setMode(m) {
+        activeMode = m;
+        document.getElementById('btn-mode-flow').setAttribute('aria-pressed', String(m === 'flow'));
+        document.getElementById('btn-mode-cyl').setAttribute('aria-pressed', String(m === 'cylinder'));
+        sculptureGroup.visible = m === 'flow';
+        backdropMesh.visible = m === 'flow';
+        cylinderGroup.visible = m === 'cylinder';
+        document.getElementById('sculpture-group').style.display = m === 'flow' ? 'inline-flex' : 'none';
+        document.getElementById('debug-label').style.display = m === 'flow' ? 'inline-flex' : 'none';
+      }
+
+      document.getElementById('btn-mode-flow').addEventListener('click', () => setMode('flow'));
+      document.getElementById('btn-mode-cyl').addEventListener('click', () => setMode('cylinder'));
+      document.getElementById('sculpture-select').addEventListener('change', (e) => {
+        sculptureType = e.target.value;
+        syncActiveSculpture();
+      });
+      document.getElementById('theme-select').addEventListener('change', (e) => {
+        themeKey = e.target.value;
+        applyTheme();
+      });
+      document.getElementById('warp-slider').addEventListener('input', (e) => {
+        warpAmt = parseInt(e.target.value, 10) / 100;
+        backdropUniforms.uWarp.value = warpAmt;
+        for (const c of cylMeshes) c.mat.uniforms.uWarp.value = warpAmt;
+      });
+      document.getElementById('rgb-slider').addEventListener('input', (e) => {
+        rgbAmt = parseInt(e.target.value, 10) / 100;
+        backdropUniforms.uChromatic.value = rgbAmt;
+        for (const c of cylMeshes) c.mat.uniforms.uChromatic.value = rgbAmt;
+      });
+      document.getElementById('spin-slider').addEventListener('input', (e) => {
+        spinAmt = parseInt(e.target.value, 10) / 100;
+      });
+      document.getElementById('show-occlusion').addEventListener('change', (e) => {
+        showOcclusion = e.target.checked;
+      });
+      document.getElementById('live-copy').addEventListener('input', () => {
+        compileManifesto();
+        buildCylinderTexture();
+      });
+      document.getElementById('btn-reset-rot').addEventListener('click', () => {
+        sculptureGroup.rotation.set(0.25, 0.4, 0);
+        cylinderGroup.rotation.set(0.22, 0, -0.08);
+      });
+
+      window.addEventListener('resize', resizeViewport);
+
+      // Frame Loop
+      let lastNow = performance.now();
+      let fpsFrames = 0;
+      let fpsClock = performance.now();
+
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastNow) / 1000);
+        lastNow = now;
+        const sec = now * 0.001;
+
+        fpsFrames += 1;
+        if (now - fpsClock >= 400) {
+          hudFps.textContent = String(Math.round((fpsFrames * 1000) / (now - fpsClock)));
+          fpsFrames = 0;
+          fpsClock = now;
+        }
+
+        backdropUniforms.uTime.value = sec;
+
+        if (!dragState.active) {
+          const s = spinAmt * 1.3;
+          sculptureGroup.rotation.x += dt * rotVelX * s;
+          sculptureGroup.rotation.y += dt * rotVelY * s;
+        }
+
+        if (activeMode === 'flow' && preparedManifesto) {
+          sculptureGroup.updateMatrixWorld(true);
+          camera.updateMatrixWorld(true);
+
+          const focalPx = (stageH * 0.5) / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+          let circles = null;
+          let hull = null;
+          if (sculptureType === 'knot') circles = projectTorusKnotCircles(knotMesh, focalPx);
+          else if (sculptureType === 'ribbon') circles = projectRibbonCircles(ribbonMesh, focalPx);
+          else hull = projectIcosahedronHull(icoMesh);
+
+          const theme = THEMES[themeKey];
+          flowCtx.fillStyle = theme.bg;
+          flowCtx.fillRect(0, 0, stageW, stageH);
+
+          const padX = 28;
+          const padY = 24;
+          const colLeft = padX;
+          const colRight = stageW - padX;
+
+          const t0 = performance.now();
+          let cursor = { segmentIndex: 0, graphemeIndex: 0 };
+          let y = padY;
+          let slotCount = 0;
+
+          flowCtx.font = FONT_FLOW;
+          flowCtx.textBaseline = 'top';
+
+          const linesToPaint = [];
+          while (y + LINE_H <= stageH - padY) {
+            const blocked = circles
+              ? carveCircleBlocked(circles, y, y + LINE_H)
+              : hullBlockedSpan(hull, y, y + LINE_H);
+            const slots = carveSlotsFromBlocked(colLeft, colRight, blocked);
+            for (let si = 0; si < slots.length; si++) {
+              const [sx, sw] = slots[si];
+              if (showOcclusion) {
+                flowCtx.fillStyle = theme.slotFill;
+                flowCtx.fillRect(sx, y + 1, sw, LINE_H - 2);
+                flowCtx.strokeStyle = theme.slotStroke;
+                flowCtx.lineWidth = 1;
+                flowCtx.strokeRect(sx, y + 1, sw, LINE_H - 2);
+              }
+              const range = P.layoutNextLineRange(preparedManifesto, sw, cursor);
+              if (!range) {
+                cursor = { segmentIndex: 0, graphemeIndex: 0 };
+                break;
+              }
+              const line = P.materializeLineRange(preparedManifesto, range);
+              linesToPaint.push({ text: line.text, x: sx, y });
+              slotCount += 1;
+              cursor = range.end;
+            }
+            y += LINE_H;
+          }
+          const layoutMs = performance.now() - t0;
+
+          flowCtx.fillStyle = theme.fg;
+          for (let i = 0; i < linesToPaint.length; i++) {
+            flowCtx.fillText(linesToPaint[i].text, linesToPaint[i].x, linesToPaint[i].y);
+          }
+
+          flowTex.needsUpdate = true;
+          hudSlots.textContent = String(slotCount);
+          hudMs.textContent = layoutMs.toFixed(2) + ' ms';
+        } else if (activeMode === 'cylinder') {
+          const t0 = performance.now();
+          for (const c of cylMeshes) {
+            c.mat.uniforms.uTime.value = sec * (0.4 + spinAmt * 1.4);
+          }
+          if (!dragState.active) {
+            cylinderGroup.rotation.x = 0.22 + Math.sin(sec * 0.5) * 0.12;
+            cylinderGroup.rotation.z = -0.09 + Math.cos(sec * 0.4) * 0.06;
+          }
+          hudSlots.textContent = '3 cylinders';
+          hudMs.textContent = (performance.now() - t0).toFixed(2) + ' ms';
+        }
+
+        renderer.render(scene, camera);
+        requestAnimationFrame(frame);
+      }
+
+      try {
+        await document.fonts.ready;
+        await document.fonts.load('500 17px Inter');
+        await document.fonts.load('800 48px Fraunces');
+        await document.fonts.load('700 40px "Space Mono"');
+        P = window.pretext;
+        if (!P) throw new Error('window.pretext failed to load');
+
+        resizeViewport();
+        compileManifesto();
+        applyTheme();
+        cylinderGroup.rotation.set(0.22, 0, -0.09);
+        setMode('flow');
+        statusEl.textContent =
+          'Ready — Three.js projects live 3D geometry every frame while Pretext carves and wraps screen-space lines with zero DOM reflow.';
+        requestAnimationFrame(frame);
+      } catch (err) {
+        statusEl.textContent = 'Error: ' + err.message;
+        console.error(err);
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+/* Shared frame for the five showpieces: a full-screen stage with a thin HUD. */
+:root { --bg:#040406; --ink:#f5f3ed; --dim:#8f92a0; --accent:#ff2a14; --cyan:#00f0ff; --line:rgba(245,243,237,.14); }
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); overflow:hidden; font-family:"Space Grotesk",system-ui,sans-serif; }
+canvas.stage { position:fixed; inset:0; width:100vw; height:100vh; display:block; touch-action:none; }
+.head { position:fixed; left:28px; top:22px; z-index:5; pointer-events:none; max-width:min(720px,70vw); }
+.kicker { font:700 11px/1.4 "JetBrains Mono",monospace; letter-spacing:.14em; color:var(--accent); text-transform:uppercase; }
+.title { font:800 clamp(24px,3.2vw,44px)/1.02 Syne,sans-serif; margin:8px 0 8px; letter-spacing:-.01em; }
+.metric { font:400 12px/1.5 "JetBrains Mono",monospace; color:var(--dim); }
+.how { font:500 13px/1.45 "Space Grotesk",sans-serif; color:var(--dim); margin-top:6px; max-width:520px; }
+.nav { position:fixed; right:24px; top:22px; z-index:6; display:flex; gap:6px; align-items:center; }
+.nav a { font:700 11px/1 "JetBrains Mono",monospace; letter-spacing:.08em; color:var(--ink); text-decoration:none; border:1px solid var(--line); padding:9px 11px; border-radius:999px; background:rgba(4,4,6,.55); backdrop-filter:blur(8px); }
+.nav a:hover, .nav a.on { border-color:var(--accent); color:var(--accent); }
+.dock { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:6; display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:center; padding:8px; border:1px solid var(--line); border-radius:999px; background:rgba(4,4,6,.62); backdrop-filter:blur(10px); max-width:94vw; }
+.dock button, .dock label, .dock span.tag { font:700 11px/1 "JetBrains Mono",monospace; letter-spacing:.08em; color:var(--ink); background:transparent; border:1px solid var(--line); padding:10px 13px; border-radius:999px; cursor:pointer; text-transform:uppercase; }
+.dock span.tag { cursor:default; color:var(--dim); border-color:transparent; }
+.dock button:hover { border-color:var(--ink); }
+.dock button[aria-pressed="true"], .dock button.on { background:var(--accent); border-color:var(--accent); color:#040406; }
+.dock input[type=range] { accent-color:var(--accent); width:120px; vertical-align:middle; margin-left:8px; }
+.dock input[type=text] { font:500 13px "Space Grotesk",sans-serif; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:999px; padding:9px 14px; width:220px; outline:none; }
+.dock input[type=text]:focus { border-color:var(--accent); }
+body.clean .head, body.clean .nav, body.clean .dock { opacity:0; pointer-events:none; }
+.head, .nav, .dock { transition:opacity .3s; }
+@media (max-width:700px) { .nav a.num { display:none; } .how { display:none; } }
+
+.head::before { content:''; position:absolute; inset:-30px -60px -30px -40px; z-index:-1; background:radial-gradient(ellipse at 30% 40%, rgba(4,4,6,.92) 35%, rgba(4,4,6,0) 72%); }
+body.light .head::before { display:none; }

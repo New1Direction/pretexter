@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>01 · Kinetic Orbital Flow — Pretexter Demo Lab</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231b1813'/><text x='16' y='24' font-family='Georgia,serif' font-size='23' font-weight='700' text-anchor='middle' fill='%23c8371c'>P</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..800&family=Inter:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./shared.css" />
+  <style>
+    .stage-wrap {
+      width: 100%;
+    }
+    #orbital-canvas {
+      width: 100%;
+      height: 560px;
+      cursor: grab;
+      touch-action: none;
+    }
+    #orbital-canvas.dragging { cursor: grabbing; }
+    .custom-drawer {
+      margin-top: 14px;
+      display: none;
+    }
+    .custom-drawer.open { display: block; }
+    .custom-drawer textarea {
+      width: 100%;
+      min-height: 84px;
+      resize: vertical;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark">P</span>
+        <span>Pretexter Demo Lab</span>
+      </a>
+      <nav class="nav-links" aria-label="Demo Navigation">
+        <a class="nav-pill" href="./index.html">Hub</a>
+        <a class="nav-pill" href="./demo-1-orbital-flow.html" aria-current="page">01 Orbital Flow</a>
+        <a class="nav-pill" href="./demo-2-typesetter-arena.html">02 Typesetter Arena</a>
+        <a class="nav-pill" href="./demo-3-rich-and-virtual.html">03 Rich + 10k Feed</a>
+        <a class="nav-pill" href="./demo-4-multitarget-and-linter.html">04 Multi-Target + Linter</a>
+        <a class="nav-pill" href="./demo-5-poortaste-3d-shader.html">05 3D + Shaders</a>
+        <a class="nav-pill" href="./demo-6-generative-glyph-field.html">06 Glyph Material</a>
+        <a class="nav-pill" href="./demo-7-kreate-title-studio.html">07 Kreate Studio</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="kicker">Demo 01 · layoutNextLineRange + materializeLineRange</div>
+    <h1>Kinetic Multi-Obstacle Orbital Flow</h1>
+    <p class="lead">
+      One <code>prepareWithSegments()</code> call runs when the text or font changes. Every animation frame carves
+      disjoint horizontal slots around moving spheres and streams a single cursor through them with
+      <code>layoutNextLineRange()</code> — wrapping on both sides and straight through the gap between spheres.
+    </p>
+
+    <div class="hud" aria-live="polite">
+      <div class="hud-chip"><span class="hud-label">prepareWithSegments</span><span class="hud-val" id="hud-prep">0</span></div>
+      <div class="hud-chip"><span class="hud-label">Lines / Frame</span><span class="hud-val" id="hud-lines">0</span></div>
+      <div class="hud-chip"><span class="hud-label">Layout Time</span><span class="hud-val ok" id="hud-ms">0.00 ms</span></div>
+      <div class="hud-chip"><span class="hud-label">DOM Reflows</span><span class="hud-val ok">0</span></div>
+      <div class="hud-chip"><span class="hud-label">FPS</span><span class="hud-val accent" id="hud-fps">60</span></div>
+    </div>
+
+    <section class="panel">
+      <div class="controls">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Interaction</span>
+          <div class="seg" role="group" aria-label="Interaction Mode">
+            <button type="button" id="mode-orbit" aria-pressed="true" class="accent-active">Orbit</button>
+            <button type="button" id="mode-drag" aria-pressed="false">Drag Spheres</button>
+            <button type="button" id="mode-lens" aria-pressed="false">Cursor Lens</button>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Obstacles</span>
+          <button type="button" class="btn btn-sm" id="btn-rem">−</button>
+          <span class="ctrl-readout" id="obs-count" style="min-width:20px;text-align:center">3</span>
+          <button type="button" class="btn btn-sm" id="btn-add">+</button>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Font Size</span>
+          <input type="range" id="font-size" min="14" max="24" step="1" value="17" />
+          <span class="ctrl-readout" id="font-size-val">17px</span>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Copy</span>
+          <select id="preset-select">
+            <option value="editorial">Editorial English</option>
+            <option value="multilingual">Multilingual (CJK + Arabic + Emoji)</option>
+            <option value="custom">Custom Text…</option>
+          </select>
+        </div>
+
+        <label class="check-pill">
+          <input type="checkbox" id="show-geo" checked />
+          Show Carved Slots
+        </label>
+      </div>
+
+      <div class="custom-drawer" id="custom-drawer">
+        <textarea id="custom-text" placeholder="Type or paste any multilingual text to flow around the spheres…"></textarea>
+      </div>
+
+      <div class="stage stage-wrap">
+        <canvas id="orbital-canvas"></canvas>
+      </div>
+      <div class="status-banner" id="status">Loading fonts and Pretext engine…</div>
+    </section>
+  </main>
+
+  <script src="../mcp/dist/pretext-browser.js"></script>
+  <script>
+    (async function () {
+      const PRESETS = {
+        editorial:
+          "Typography on the web was always trapped inside boxes. If you wanted prose to part gracefully around an object in motion, the browser forced a synchronous layout pass on every tick, stalling frames and jittering glyphs. With Pretext, segment widths are measured once against the browser's own font engine, then cached forever. Now every scanline asks a single arithmetic question: given the chord cut out by these spheres, how many characters fit on the left, between two obstacles, or on the right? No DOM nodes are touched, no getBoundingClientRect calls stall the pipeline, and a paragraph can breathe around geometry at a locked sixty frames per second. Move the pointer across the stage or switch to Drag mode to watch lines split, bridge narrow channels, and re-merge seamlessly.",
+        multilingual:
+          "Typography knows no single script. AGI 春天到了 — line breaking across Latin, 漢字, and Arabic script (بدأت الرحلة 🚀) normally triggers complex browser reflow whenever containers move. Pretext splits graphemes and segments once using Intl.Segmenter and Canvas measureText, preserving CJK kinsoku rules and emoji clusters without touching the DOM. 東京の静かな朝に文字が球体の周りを滑らかに流れていく。 Watch how English phrases, Japanese clauses, Arabic words, and symbols share one continuous LayoutCursor across carved horizontal slots around each moving ink sphere, recomputing every frame in fractions of a millisecond."
+      };
+
+      const canvas = document.getElementById('orbital-canvas');
+      const ctx = canvas.getContext('2d');
+      const hudPrep = document.getElementById('hud-prep');
+      const hudLines = document.getElementById('hud-lines');
+      const hudMs = document.getElementById('hud-ms');
+      const hudFps = document.getElementById('hud-fps');
+      const statusEl = document.getElementById('status');
+
+      let P = null;
+      let prepared = null;
+      let prepareCount = 0;
+      let currentPreset = 'editorial';
+      let currentText = PRESETS.editorial;
+      let fontSize = 17;
+      let lineHeight = 25;
+      let fontStr = '400 17px Inter';
+      let mode = 'orbit'; // 'orbit' | 'drag' | 'lens'
+      let showGeometry = true;
+
+      let stageW = 900;
+      let stageH = 560;
+      let dpr = window.devicePixelRatio || 1;
+
+      const spheres = [
+        { x: 0.34, y: 0.42, r: 66, angle: 0.4, speed: 0.55, rx: 0.17, ry: 0.18, cx: 0.36, cy: 0.48, label: '01' },
+        { x: 0.67, y: 0.56, r: 54, angle: 2.6, speed: -0.72, rx: 0.16, ry: 0.19, cx: 0.64, cy: 0.50, label: '02' },
+        { x: 0.50, y: 0.28, r: 44, angle: 4.5, speed: 0.9, rx: 0.22, ry: 0.13, cx: 0.50, cy: 0.32, label: '03' }
+      ];
+
+      const pointer = { x: -999, y: -999, active: false, dragIdx: -1, dx: 0, dy: 0 };
+
+      function syncFontSpec() {
+        lineHeight = Math.round(fontSize * 1.48);
+        fontStr = `400 ${fontSize}px Inter`;
+      }
+
+      function compilePreparedText() {
+        if (!P) return;
+        syncFontSpec();
+        prepared = P.prepareWithSegments(currentText, fontStr);
+        prepareCount += 1;
+        hudPrep.textContent = String(prepareCount);
+      }
+
+      function sizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        stageW = Math.max(320, Math.round(rect.width));
+        stageH = 560;
+        dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(stageW * dpr);
+        canvas.height = Math.round(stageH * dpr);
+        canvas.style.width = stageW + 'px';
+        canvas.style.height = stageH + 'px';
+      }
+
+      function carveLineSlots(colLeft, colRight, yTop, yBot, obstacles) {
+        const blocked = [];
+        for (let i = 0; i < obstacles.length; i++) {
+          const ob = obstacles[i];
+          const padR = ob.r + 14;
+          // Sample closest vertical point in [yTop, yBot] to circle center for safest clearance
+          const closestY = Math.max(yTop, Math.min(ob.y, yBot));
+          const dyTop = Math.abs(yTop - ob.y);
+          const dyBot = Math.abs(yBot - ob.y);
+          const dyMin = Math.abs(closestY - ob.y);
+          // Check both top/bottom edges and closest band point -> widest chord across line height
+          let maxHalf = 0;
+          for (const dy of [dyMin, dyTop, dyBot]) {
+            if (dy < padR) {
+              const half = Math.sqrt(padR * padR - dy * dy);
+              if (half > maxHalf) maxHalf = half;
+            }
+          }
+          if (maxHalf > 0) {
+            blocked.push([ob.x - maxHalf, ob.x + maxHalf]);
+          }
+        }
+        if (blocked.length === 0) return [[colLeft, colRight - colLeft]];
+
+        blocked.sort((a, b) => a[0] - b[0]);
+        const merged = [];
+        for (const seg of blocked) {
+          if (!merged.length || seg[0] > merged[merged.length - 1][1]) {
+            merged.push([seg[0], seg[1]]);
+          } else {
+            merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], seg[1]);
+          }
+        }
+
+        const slots = [];
+        let cur = colLeft;
+        for (const [bStart, bEnd] of merged) {
+          if (bStart - cur >= 54) slots.push([cur, bStart - cur]);
+          cur = Math.max(cur, bEnd);
+        }
+        if (colRight - cur >= 54) slots.push([cur, colRight - cur]);
+        return slots;
+      }
+
+      let lastTime = performance.now();
+      let fpsFrames = 0;
+      let fpsLast = performance.now();
+      let animTime = 0;
+
+      function tick(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        fpsFrames += 1;
+        if (now - fpsLast >= 400) {
+          hudFps.textContent = String(Math.round((fpsFrames * 1000) / (now - fpsLast)));
+          fpsFrames = 0;
+          fpsLast = now;
+        }
+
+        if (mode === 'orbit') {
+          animTime += dt;
+          for (const s of spheres) {
+            const a = s.angle + animTime * s.speed;
+            s.x = s.cx + Math.cos(a) * s.rx;
+            s.y = s.cy + Math.sin(a * 1.15) * s.ry;
+          }
+        }
+
+        paintScene();
+        requestAnimationFrame(tick);
+      }
+
+      function paintScene() {
+        if (!prepared) return;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#fffdf8';
+        ctx.fillRect(0, 0, stageW, stageH);
+
+        // Subtle editorial column guides
+        const padX = Math.max(28, Math.round(stageW * 0.05));
+        const padY = 30;
+        const colLeft = padX;
+        const colRight = stageW - padX;
+
+        const obstacles = spheres.map((s) => ({
+          x: s.x * stageW,
+          y: s.y * stageH,
+          r: s.r,
+          label: s.label,
+          isLens: false
+        }));
+
+        if (mode === 'lens' && pointer.active) {
+          obstacles.push({ x: pointer.x, y: pointer.y, r: 70, label: 'LENS', isLens: true });
+        }
+
+        if (showGeometry) {
+          ctx.save();
+          for (const ob of obstacles) {
+            ctx.beginPath();
+            ctx.arc(ob.x, ob.y, ob.r + 14, 0, Math.PI * 2);
+            ctx.strokeStyle = ob.isLens ? 'rgba(200, 55, 28, 0.35)' : 'rgba(205, 194, 166, 0.85)';
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 1.25;
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        const t0 = performance.now();
+        let cursor = { segmentIndex: 0, graphemeIndex: 0 };
+        let y = padY;
+        let lineCount = 0;
+
+        ctx.font = fontStr;
+        ctx.textBaseline = 'top';
+
+        const placedLines = [];
+        while (y + lineHeight <= stageH - padY) {
+          const slots = carveLineSlots(colLeft, colRight, y, y + lineHeight, obstacles);
+          for (const [sx, sw] of slots) {
+            if (showGeometry) {
+              ctx.fillStyle = 'rgba(236, 228, 210, 0.34)';
+              ctx.fillRect(sx, y + 1, sw, lineHeight - 2);
+            }
+            const range = P.layoutNextLineRange(prepared, sw, cursor);
+            if (!range) {
+              cursor = null;
+              break;
+            }
+            const line = P.materializeLineRange(prepared, range);
+            placedLines.push({ text: line.text, x: sx, y });
+            lineCount += 1;
+            cursor = range.end;
+          }
+          if (!cursor) break;
+          y += lineHeight;
+        }
+        const elapsed = performance.now() - t0;
+
+        // Draw materialized lines
+        ctx.fillStyle = '#1b1813';
+        for (const item of placedLines) {
+          ctx.fillText(item.text, item.x, item.y);
+        }
+
+        // Draw obstacle spheres on top
+        for (const ob of obstacles) {
+          ctx.save();
+          if (ob.isLens) {
+            ctx.beginPath();
+            ctx.arc(ob.x, ob.y, ob.r, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(200, 55, 28, 0.10)';
+            ctx.fill();
+            ctx.strokeStyle = '#c8371c';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          } else {
+            const grad = ctx.createRadialGradient(ob.x - ob.r * 0.3, ob.y - ob.r * 0.3, 4, ob.x, ob.y, ob.r);
+            grad.addColorStop(0, '#3a3328');
+            grad.addColorStop(1, '#1b1813');
+            ctx.beginPath();
+            ctx.arc(ob.x, ob.y, ob.r, 0, Math.PI * 2);
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.strokeStyle = '#c8371c';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+          ctx.fillStyle = ob.isLens ? '#9c2a13' : '#f4efe3';
+          ctx.font = '700 11px "Space Mono", monospace';
+          ctx.textBaseline = 'middle';
+          ctx.textAlign = 'center';
+          ctx.fillText(ob.label, ob.x, ob.y);
+          ctx.restore();
+        }
+
+        hudLines.textContent = String(lineCount);
+        hudMs.textContent = elapsed.toFixed(2) + ' ms';
+      }
+
+      // Pointer events for Drag & Lens
+      function getCanvasCoords(e) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        const pt = getCanvasCoords(e);
+        if (mode !== 'drag') return;
+        for (let i = spheres.length - 1; i >= 0; i--) {
+          const sx = spheres[i].x * stageW;
+          const sy = spheres[i].y * stageH;
+          const dist = Math.hypot(pt.x - sx, pt.y - sy);
+          if (dist <= spheres[i].r + 8) {
+            pointer.dragIdx = i;
+            pointer.dx = pt.x - sx;
+            pointer.dy = pt.y - sy;
+            canvas.classList.add('dragging');
+            canvas.setPointerCapture(e.pointerId);
+            break;
+          }
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const pt = getCanvasCoords(e);
+        pointer.x = pt.x;
+        pointer.y = pt.y;
+        pointer.active = true;
+        if (mode === 'drag' && pointer.dragIdx >= 0) {
+          const s = spheres[pointer.dragIdx];
+          s.x = Math.max(0.08, Math.min(0.92, (pt.x - pointer.dx) / stageW));
+          s.y = Math.max(0.10, Math.min(0.90, (pt.y - pointer.dy) / stageH));
+          s.cx = s.x;
+          s.cy = s.y;
+        }
+      });
+
+      canvas.addEventListener('pointerup', () => {
+        pointer.dragIdx = -1;
+        canvas.classList.remove('dragging');
+      });
+      canvas.addEventListener('pointerleave', () => {
+        pointer.active = false;
+        pointer.dragIdx = -1;
+        canvas.classList.remove('dragging');
+      });
+
+      // UI bindings
+      function setMode(next) {
+        mode = next;
+        document.getElementById('mode-orbit').setAttribute('aria-pressed', String(next === 'orbit'));
+        document.getElementById('mode-drag').setAttribute('aria-pressed', String(next === 'drag'));
+        document.getElementById('mode-lens').setAttribute('aria-pressed', String(next === 'lens'));
+        canvas.style.cursor = next === 'drag' ? 'grab' : next === 'lens' ? 'crosshair' : 'default';
+      }
+
+      document.getElementById('mode-orbit').addEventListener('click', () => setMode('orbit'));
+      document.getElementById('mode-drag').addEventListener('click', () => setMode('drag'));
+      document.getElementById('mode-lens').addEventListener('click', () => setMode('lens'));
+
+      document.getElementById('btn-add').addEventListener('click', () => {
+        if (spheres.length >= 5) return;
+        const idx = spheres.length + 1;
+        spheres.push({
+          x: 0.25 + ((idx * 0.19) % 0.55),
+          y: 0.3 + ((idx * 0.23) % 0.45),
+          r: 42 + (idx % 3) * 10,
+          angle: idx * 1.4,
+          speed: idx % 2 === 0 ? 0.68 : -0.62,
+          rx: 0.15,
+          ry: 0.14,
+          cx: 0.25 + ((idx * 0.19) % 0.55),
+          cy: 0.3 + ((idx * 0.23) % 0.45),
+          label: '0' + idx
+        });
+        document.getElementById('obs-count').textContent = String(spheres.length);
+      });
+
+      document.getElementById('btn-rem').addEventListener('click', () => {
+        if (spheres.length <= 1) return;
+        spheres.pop();
+        document.getElementById('obs-count').textContent = String(spheres.length);
+      });
+
+      document.getElementById('font-size').addEventListener('input', (e) => {
+        fontSize = parseInt(e.target.value, 10);
+        document.getElementById('font-size-val').textContent = fontSize + 'px';
+        compilePreparedText();
+      });
+
+      const customDrawer = document.getElementById('custom-drawer');
+      const customText = document.getElementById('custom-text');
+      document.getElementById('preset-select').addEventListener('change', (e) => {
+        currentPreset = e.target.value;
+        if (currentPreset === 'custom') {
+          customDrawer.classList.add('open');
+          if (!customText.value.trim()) customText.value = PRESETS.editorial;
+          currentText = customText.value;
+        } else {
+          customDrawer.classList.remove('open');
+          currentText = PRESETS[currentPreset];
+        }
+        compilePreparedText();
+      });
+
+      customText.addEventListener('input', () => {
+        if (currentPreset === 'custom') {
+          currentText = customText.value || ' ';
+          compilePreparedText();
+        }
+      });
+
+      document.getElementById('show-geo').addEventListener('change', (e) => {
+        showGeometry = e.target.checked;
+      });
+
+      window.addEventListener('resize', sizeCanvas);
+
+      try {
+        await document.fonts.ready;
+        await document.fonts.load('400 17px Inter');
+        await document.fonts.load('700 11px "Space Mono"');
+        P = window.pretext;
+        if (!P) throw new Error('window.pretext failed to load');
+        sizeCanvas();
+        compilePreparedText();
+        setMode('orbit');
+        statusEl.textContent = 'Ready — prepareWithSegments() ran once; every frame runs only layoutNextLineRange() + materializeLineRange().';
+        requestAnimationFrame(tick);
+      } catch (err) {
+        statusEl.textContent = 'Error: ' + err.message;
+        console.error(err);
+      }
+    })();
+  </script>
+</body>
+</html>

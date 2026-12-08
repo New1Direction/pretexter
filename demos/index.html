@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PRETEXTER — First-Principles Computational Typography</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23ff2a14'/><text x='16' y='24' font-family='Georgia,serif' font-size='22' font-weight='700' text-anchor='middle' fill='%23040406'>P</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@300;400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./portfolio.css" />
+</head>
+<body>
+  <!-- Fixed Minimal 44px Top Bar -->
+  <header class="hud-top">
+    <a class="hud-brand" href="#act-0">
+      <span class="hud-dot"></span>
+      <span>PRETEXTER</span>
+      <span class="hud-pill">0 DOM REFLOWS</span>
+    </a>
+    <div class="hud-right">
+      <span class="hud-act-readout" id="hud-act-readout">ACT 00 / 05</span>
+      <a class="hud-btn" href="./showpieces/glyph-galaxy.html" style="border-color:var(--cyan,#00f0ff)">5 NEW SHOWPIECES ↗</a>
+      <a class="hud-btn" href="https://github.com/New1Direction/pretexter" style="border-color:var(--accent);background:var(--accent-soft)">GITHUB ↗</a>
+      <button type="button" class="hud-btn" id="btn-clean-mode">RECORD MODE [H]</button>
+      <a class="hud-btn" href="#act-5">LABS ↗</a>
+    </div>
+  </header>
+
+  <button type="button" class="clean-exit-toast" id="btn-exit-clean">EXIT RECORD MODE [H]</button>
+
+  <!-- Right-Edge Chapter Index Rail -->
+  <nav class="chapter-rail" aria-label="Portfolio Acts">
+    <button type="button" class="rail-item active" data-target="act-0"><span class="rail-label">00 LASER RIFT</span><span class="rail-pip"></span></button>
+    <button type="button" class="rail-item" data-target="act-1"><span class="rail-label">01 3D LIVING SHELL</span><span class="rail-pip"></span></button>
+    <button type="button" class="rail-item" data-target="act-2"><span class="rail-label">02 FLUID TYPOGRAPHY</span><span class="rail-pip"></span></button>
+    <button type="button" class="rail-item" data-target="act-3"><span class="rail-label">03 ELASTIC MATRIX</span><span class="rail-pip"></span></button>
+    <button type="button" class="rail-item" data-target="act-4"><span class="rail-label">04 LETTERPRESS PHYSICS</span><span class="rail-pip"></span></button>
+    <button type="button" class="rail-item" data-target="act-5"><span class="rail-label">05 LABS &amp; REPO</span><span class="rail-pip"></span></button>
+  </nav>
+
+  <!-- ACT 00: Live Laser Rift / Hand-Carved Typographic Canyon -->
+  <section class="act" id="act-0" data-act="00">
+    <canvas class="stage-canvas" id="canvas-act0"></canvas>
+    <div class="act-head">
+      <div class="act-kicker">ACT 00 · LASER RIFT · layoutNextLineRange + materializeLineRange</div>
+      <h1 class="act-title">Carve Any Geometry Straight Through Live Prose</h1>
+      <div class="act-metric" id="metric-act0">Initializing laser canyon…</div>
+    </div>
+    <div class="dock">
+      <div class="seg-dark" role="group" aria-label="Rift Mode">
+        <button type="button" data-a0-mode="auto" aria-pressed="true">AUTO BEAM</button>
+        <button type="button" data-a0-mode="hand" aria-pressed="false">HAND CARVE</button>
+      </div>
+      <button type="button" class="pill-btn" id="act0-freeze">FREEZE RIFT</button>
+      <button type="button" class="pill-btn" id="act0-clear">CLEAR</button>
+      <label class="dock-range">
+        <span>RIFT</span>
+        <input type="range" id="act0-radius" min="24" max="96" value="54" />
+      </label>
+      <span class="hud-pill">MOVE / DRAG TO SLICE TEXT</span>
+    </div>
+  </section>
+
+  <!-- ACT 01: 3D Living Shell of Continuously Re-Wrapping Prose -->
+  <section class="act" id="act-1" data-act="01">
+    <canvas class="stage-canvas" id="canvas-act1"></canvas>
+    <div class="act-head">
+      <div class="act-kicker">ACT 01 · 3D LIVING SHELL · THREE.JS × VARIABLE-CIRCUMFERENCE PRETEXT</div>
+      <h2 class="act-title">Prose Streaming Across a Morphing 3D Surface</h2>
+      <div class="act-metric" id="metric-act1">Projecting 26 latitude rings…</div>
+    </div>
+    <div class="dock">
+      <div class="seg-dark" role="group" aria-label="3D Topology">
+        <button type="button" data-a1-topo="hourglass" aria-pressed="true">HOURGLASS</button>
+        <button type="button" data-a1-topo="sphere" aria-pressed="false">SPHERE</button>
+        <button type="button" data-a1-topo="helix" aria-pressed="false">HELIX LUNG</button>
+      </div>
+      <label class="dock-range">
+        <span>PINCH</span>
+        <input type="range" id="act1-pinch" min="18" max="95" value="72" />
+      </label>
+      <input type="text" class="dock-input" id="act1-copy" value="PRETEXT × 3D TOPOLOGY // WORDS POURING THROUGH A LIVING HYPERBOLOID // ZERO STRETCH //" />
+    </div>
+  </section>
+
+  <!-- ACT 02: 2D Navier-Stokes Fluid Plumes x Live Pretext Ink-Fill & Void-Carve -->
+  <section class="act" id="act-2" data-act="02">
+    <canvas class="stage-canvas" id="canvas-act2"></canvas>
+    <div class="act-head">
+      <div class="act-kicker">ACT 02 · NAVIER–STOKES FLUID × PRETEXT · REAL-TIME EULERIAN SOLVER</div>
+      <h2 class="act-title">Text Materializing Inside Curling Fluid Smoke</h2>
+      <div class="act-metric" id="metric-act2">Booting 96×54 fluid solver…</div>
+    </div>
+    <div class="dock">
+      <div class="seg-dark" role="group" aria-label="Fluid Coupling">
+        <button type="button" data-a2-mode="inkfill" aria-pressed="true">INK FILL (TEXT IN SMOKE)</button>
+        <button type="button" data-a2-mode="carve" aria-pressed="false">CARVE VOID</button>
+      </div>
+      <button type="button" class="pill-btn active" id="act2-jets">AUTO JETS</button>
+      <label class="dock-range">
+        <span>VORTICITY</span>
+        <input type="range" id="act2-vort" min="0" max="100" value="58" />
+      </label>
+      <button type="button" class="pill-btn" id="act2-clear">CLEAR FLUID</button>
+    </div>
+  </section>
+
+  <!-- ACT 03: The Elastic Swiss Matrix (9 Live-Reflowing Pretext Cells) -->
+  <section class="act" id="act-3" data-act="03">
+    <canvas class="stage-canvas" id="canvas-act3"></canvas>
+    <div class="act-head">
+      <div class="act-kicker">ACT 03 · ELASTIC SWISS MATRIX · 9 HETEROGENEOUS PRETEXT SOLVERS</div>
+      <h2 class="act-title">9 Live Typographic Engines Morphing at 60 FPS</h2>
+      <div class="act-metric" id="metric-act3">Warming 9-cell matrix…</div>
+    </div>
+    <div class="dock">
+      <div class="seg-dark" role="group" aria-label="Matrix Driver">
+        <button type="button" data-a3-drive="cursor" aria-pressed="true">CURSOR GRAVITY</button>
+        <button type="button" data-a3-drive="bpm" aria-pressed="false">124 BPM PULSE</button>
+      </div>
+      <button type="button" class="pill-btn" id="act3-sound">SOUND: OFF</button>
+      <span class="hud-pill">HOVER ANY CELL TO EXPAND · CLICK CENTER CELL TO SLAM</span>
+    </div>
+  </section>
+
+  <!-- ACT 04: Tactile Gravity Letterpress x Shockwave & Magnetic Knuth-Plass Reform -->
+  <section class="act" id="act-4" data-act="04">
+    <canvas class="stage-canvas" id="canvas-act4"></canvas>
+    <div class="act-head">
+      <div class="act-kicker">ACT 04 · LETTERPRESS PHYSICS · optimalBreaks + SHOCKWAVE TETHERS</div>
+      <h2 class="act-title">Shatter, Throw &amp; Magnetically Reform Typography</h2>
+      <div class="act-metric" id="metric-act4">Measuring word bodies…</div>
+    </div>
+    <div class="dock">
+      <div class="seg-dark" role="group" aria-label="Physics Mode">
+        <button type="button" data-a4-phys="repel" aria-pressed="true">REPEL + TETHERS</button>
+        <button type="button" data-a4-phys="gravity" aria-pressed="false">GRAVITY PILE</button>
+        <button type="button" data-a4-phys="hole" aria-pressed="false">BLACK HOLE</button>
+      </div>
+      <label class="dock-range">
+        <span>MEASURE</span>
+        <input type="range" id="act4-width" min="360" max="880" value="640" />
+      </label>
+      <button type="button" class="pill-btn" id="act4-copy-btn">CYCLE COPY</button>
+      <button type="button" class="pill-btn active" id="act4-reform">MAGNETIC REFORM</button>
+    </div>
+  </section>
+
+  <!-- ACT 05: Technical lab and archive -->
+  <section class="archive-act" id="act-5" data-act="05">
+    <div class="archive-hero">
+      <div class="act-kicker">ACT 05 · TECHNICAL LABS &amp; THE TOOLKIT</div>
+      <h2>Zero invented APIs.<br />100% pure arithmetic.</h2>
+      <p>
+        Every installation above runs on the unmodified <code>@chenglou/pretext</code> v1.0.0 engine paired with
+        Pretexter's pure layout kit, 29 recipes, static footgun linter, and Phase-2 MCP tools. Dive into the
+        individual technical benches below:
+      </p>
+    </div>
+
+    <div class="archive-table" id="showpieces" style="margin-bottom:28px">
+      <a class="archive-row" href="./showpieces/glyph-galaxy.html">
+        <span class="archive-num" style="color:var(--accent)">SHOW 01</span>
+        <span class="archive-name">Glyph Galaxy</span>
+        <span class="archive-desc">50,000 GPU glyphs re-typeset into a page, a sphere, a word, a helix and a galaxy.</span>
+        <span class="archive-go">OPEN →</span>
+      </a>
+      <a class="archive-row" href="./showpieces/words-of-words.html">
+        <span class="archive-num" style="color:var(--accent)">SHOW 02</span>
+        <span class="archive-name">Words of Words</span>
+        <span class="archive-desc">Giant morphing words whose letters, and the space around them, are set in prose.</span>
+        <span class="archive-go">OPEN →</span>
+      </a>
+      <a class="archive-row" href="./showpieces/reflow-breakout.html">
+        <span class="archive-num" style="color:var(--accent)">SHOW 03</span>
+        <span class="archive-name">Reflow Breakout</span>
+        <span class="archive-desc">A playable game: every word is a brick and the paragraph re-justifies when one breaks.</span>
+        <span class="archive-go">OPEN →</span>
+      </a>
+      <a class="archive-row" href="./showpieces/unknown-prose.html">
+        <span class="archive-num" style="color:var(--accent)">SHOW 04</span>
+        <span class="archive-name">Unknown Prose</span>
+        <span class="archive-desc">Sound-bent ridges of text; each line is exactly as long as the wave it rides.</span>
+        <span class="archive-go">OPEN →</span>
+      </a>
+      <a class="archive-row" href="./showpieces/body-text.html">
+        <span class="archive-num" style="color:var(--accent)">SHOW 05</span>
+        <span class="archive-name">Body Text</span>
+        <span class="archive-desc">Your webcam silhouette, or a built-in dancer, typeset live in two streams of text.</span>
+        <span class="archive-go">OPEN →</span>
+      </a>
+    </div>
+    <div class="archive-table">
+      <a class="archive-row" href="./demo-1-orbital-flow.html">
+        <span class="archive-num">LAB 01</span>
+        <span class="archive-name">Multi-Obstacle Orbital Flow</span>
+        <span class="archive-desc">Interactive 1–5 sphere carving, drag physics, and cursor repulsion lens.</span>
+        <span class="archive-go">OPEN →</span>
+      </a>
+      <a class="archive-row" href="./demo-2-typesetter-arena.html">
+        <span class="archive-num">LAB 02</span>
+        <span class="archive-name">Typesetter's Arena</span>
+        <span class="archive-desc">Greedy vs. uncapped prettyWidth vs. Knuth–Plass DP with slack heatbars &amp; SVG export.</span>
+        <span class="archive-go">OPEN →</span>
+      </a>
+      <a class="archive-row" href="./demo-3-rich-and-virtual.html">
+        <span class="archive-num">LAB 03</span>
+        <span class="archive-name">Rich Inline &amp; 10,000-Row Feed</span>
+        <span class="archive-desc">Atomic @mentions, code pills, badges, and 10k-row zero-reflow virtualization.</span>
+        <span class="archive-go">OPEN →</span>
+      </a>
+      <a class="archive-row" href="./demo-4-multitarget-and-linter.html">
+        <span class="archive-num">LAB 04</span>
+        <span class="archive-name">Multi-Target Studio &amp; Live Linter</span>
+        <span class="archive-desc">DOM + Canvas + SVG parity (including vertical-rl) and live mcp/src/lint.ts analyzer.</span>
+        <span class="archive-go">OPEN →</span>
+      </a>
+      <a class="archive-row" href="./demo-5-poortaste-3d-shader.html">
+        <span class="archive-num">LAB 05</span>
+        <span class="archive-name">Standalone 3D + Shaders Workbench</span>
+        <span class="archive-desc">Three.js 3D silhouette carving, Space Type Cylinder, and GLSL shader controls.</span>
+        <span class="archive-go">OPEN →</span>
+      </a>
+      <a class="archive-row" href="./demo-6-generative-glyph-field.html">
+        <span class="archive-num">LAB 06</span>
+        <span class="archive-name">Generative Glyph Material Lab</span>
+        <span class="archive-desc">3D SDF glyph sculpture, image drop-zone, PNG/SVG export, and monospace split wipe.</span>
+        <span class="archive-go">OPEN →</span>
+      </a>
+      <a class="archive-row" href="./demo-7-kreate-title-studio.html">
+        <span class="archive-num">LAB 07</span>
+        <span class="archive-name">Kreate Sequencer &amp; Spread Studio</span>
+        <span class="archive-desc">Editable Saul Bass title timeline scrubber + procedural 2-page spread generator.</span>
+        <span class="archive-go">OPEN →</span>
+      </a>
+    </div>
+
+    <div class="upstream-bar">
+      <span class="hud-pill">TOOLKIT DOCS</span>
+      <a class="pill-btn" href="../demo/showcase.html">WITH / WITHOUT PRETEXT SHOWCASE</a>
+      <a class="pill-btn" href="../pretexter-explained.html">TOOLKIT EXPLAINED</a>
+      <a class="pill-btn" href="../pretexter-capabilities.html">CAPABILITIES</a>
+      <a class="pill-btn" href="../pretexter-toolkit.html">COMPLETE TOUR</a>
+    </div>
+  </section>
+
+  <script src="../mcp/dist/pretext-browser.js"></script>
+  <script type="module" src="./portfolio/main.js"></script>
+</body>
+</html>

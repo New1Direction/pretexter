@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>07 · Kreate Title &amp; Editorial Studio — Pretexter Demo Lab</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231b1813'/><text x='16' y='24' font-family='Georgia,serif' font-size='23' font-weight='700' text-anchor='middle' fill='%23c8371c'>P</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..800;1,9..144,500..800&family=Inter:wght@400;500;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./shared.css" />
+  <style>
+    .cinema-stage {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #14120f;
+      border: 1px solid var(--ink);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .cinema-stage canvas,
+    .spread-stage canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .spread-stage {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #faf7f0;
+      border: 1px solid var(--ink);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .scrubber-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: var(--paper-2);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      flex-wrap: wrap;
+    }
+    .scrubber-bar input[type="range"] { flex: 1; min-width: 180px; }
+    .script-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 14px;
+    }
+    @media (max-width: 820px) { .script-grid { grid-template-columns: 1fr; } }
+    .script-box {
+      width: 100%;
+      min-height: 140px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark">P</span>
+        <span>Pretexter Demo Lab</span>
+      </a>
+      <nav class="nav-links" aria-label="Demo Navigation">
+        <a class="nav-pill" href="./index.html">Hub</a>
+        <a class="nav-pill" href="./demo-1-orbital-flow.html">01 Orbital Flow</a>
+        <a class="nav-pill" href="./demo-2-typesetter-arena.html">02 Typesetter Arena</a>
+        <a class="nav-pill" href="./demo-3-rich-and-virtual.html">03 Rich + 10k Feed</a>
+        <a class="nav-pill" href="./demo-4-multitarget-and-linter.html">04 Multi-Target + Linter</a>
+        <a class="nav-pill" href="./demo-5-poortaste-3d-shader.html">05 3D + Shaders</a>
+        <a class="nav-pill" href="./demo-6-generative-glyph-field.html">06 Glyph Material</a>
+        <a class="nav-pill" href="./demo-7-kreate-title-studio.html" aria-current="page">07 Kreate Studio</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="kicker">Demo 07 · Kreate Motion + Procedural Editorial · fitFontSize + prettyWidth + layoutBox</div>
+    <h1>Kreate Title Sequencer &amp; Procedural Editorial Studio</h1>
+    <p class="lead">
+      How an automated creative agent (<strong>Kreate</strong> / <strong>POOR TASTE</strong> / <strong>Remotion</strong>)
+      uses Pretext to fit hero typography, balance credits, verify broadcast safe zones, and export deterministic
+      scene manifests or procedurally composed 2-page magazine spreads before rendering a single frame.
+    </p>
+
+    <div class="hud" aria-live="polite">
+      <div class="hud-chip"><span class="hud-label">Studio Mode</span><span class="hud-val accent" id="hud-mode">Title Sequencer</span></div>
+      <div class="hud-chip"><span class="hud-label">Compile Time</span><span class="hud-val ok" id="hud-compile">0.00 ms</span></div>
+      <div class="hud-chip"><span class="hud-label">Safe-Zone Check</span><span class="hud-val ok" id="hud-safe">PASS (0 overflow)</span></div>
+      <div class="hud-chip"><span class="hud-label">DOM Reflows</span><span class="hud-val ok">0</span></div>
+    </div>
+
+    <section class="panel">
+      <div class="controls">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Studio Tab</span>
+          <div class="seg" role="group" aria-label="Studio Tab">
+            <button type="button" id="tab-motion" aria-pressed="true" class="accent-active">Kreate Title Sequencer</button>
+            <button type="button" id="tab-spread" aria-pressed="false">Procedural Magazine Spread</button>
+          </div>
+        </div>
+
+        <div id="motion-controls" class="ctrl-group" style="gap:14px">
+          <div class="ctrl-group">
+            <span class="ctrl-label">Sequence</span>
+            <select id="seq-select">
+              <option value="saul">Saul Bass Title Sequence</option>
+              <option value="lyric">Kinetic Lyric Cut</option>
+              <option value="poortaste">POOR TASTE Brand Sizzle</option>
+              <option value="kreate">Kreate Agent Launch Film</option>
+            </select>
+          </div>
+
+          <div class="ctrl-group">
+            <span class="ctrl-label">BPM</span>
+            <input type="range" id="bpm-slider" min="80" max="160" step="2" value="118" />
+            <span class="ctrl-readout" id="bpm-val">118</span>
+          </div>
+
+          <label class="check-pill">
+            <input type="checkbox" id="show-safe" checked />
+            Verify Safe Zones &amp; Line Boxes
+          </label>
+        </div>
+
+        <div id="spread-controls" class="ctrl-group" style="display:none;gap:14px">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-gen-spread">Generate New Spread</button>
+          <span class="ctrl-readout" id="seed-readout">Seed #1</span>
+          <label class="check-pill">
+            <input type="checkbox" id="show-grid" checked />
+            Show Baseline Grid
+          </label>
+          <button type="button" class="btn btn-sm" id="btn-spread-svg">Export Spread SVG</button>
+        </div>
+      </div>
+
+      <!-- TAB A: MOTION SEQUENCER -->
+      <div id="pane-motion" class="tab-pane active">
+        <div class="cinema-stage">
+          <canvas id="cinema-canvas"></canvas>
+        </div>
+
+        <div class="scrubber-bar">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-play">Pause</button>
+          <input type="range" id="time-scrubber" min="0" max="12" step="0.02" value="0" />
+          <span class="ctrl-readout" id="time-readout" style="min-width:96px">0.00s / 12.0s</span>
+          <button type="button" class="btn btn-sm" id="btn-frame-svg">Export Frame SVG</button>
+          <button type="button" class="btn btn-sm" id="btn-manifest">Inspect JSON Manifest</button>
+        </div>
+
+        <div class="script-grid">
+          <div>
+            <div class="ctrl-label" style="margin-bottom:6px">Editable Scene Script (<code>HERO | SUBTITLE</code> per beat)</div>
+            <textarea id="script-editor" class="script-box"></textarea>
+          </div>
+          <div>
+            <div class="ctrl-label" style="margin-bottom:6px">Pretext-Verified Scene Manifest (for Kreate / Remotion)</div>
+            <pre class="code-block" id="manifest-preview" style="height:140px;font-size:0.72rem"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB B: PROCEDURAL EDITORIAL SPREAD -->
+      <div id="pane-spread" class="tab-pane">
+        <div class="spread-stage">
+          <canvas id="spread-canvas"></canvas>
+        </div>
+        <div class="mono-note" style="margin-top:10px">
+          Every spread procedurally combines <code>fitFontSize()</code> headlines, <code>prettyWidth()</code> balanced pull-quotes,
+          <code>optimalBreaks()</code> Knuth–Plass body columns, and <code>layoutNextLineRange()</code> float-carved wrapping around a generative cover block.
+        </div>
+      </div>
+
+      <div class="status-banner" id="status">Compiling Pretext choreography and safe-zone boxes…</div>
+    </section>
+  </main>
+
+  <script src="../mcp/dist/pretext-browser.js"></script>
+  <script>
+    (async function () {
+      let P = null;
+      let activeTab = 'motion'; // 'motion' | 'spread'
+
+      // ================================================================
+      // TAB A: Kreate Kinetic Title Sequencer
+      // ================================================================
+      const SEQUENCES = {
+        saul: {
+          palette: { bg: '#161310', bar: '#c8371c', block: '#e4b343', ink: '#f4efe3', dark: '#161310' },
+          beats: [
+            { hero: 'ANATOMY OF TYPE', sub: 'A computational title sequence measured & balanced without DOM reflow' },
+            { hero: 'SAUL BASS CUTS', sub: 'Every geometric bar auto-sized via Pretext fitFontSize() before frame one' },
+            { hero: 'KINETIC RHYTHM', sub: 'Subtitles stay centered & orphan-free through prettyWidth() binary search' },
+            { hero: 'DIRECTED BY PRETEXT', sub: 'Verified safe zones · Exported as vector SVG or Remotion JSON manifest' }
+          ]
+        },
+        lyric: {
+          palette: { bg: '#0f1419', bar: '#f05438', block: '#f4efe3', ink: '#f4efe3', dark: '#0f1419' },
+          beats: [
+            { hero: 'BREAK THE GRID', sub: 'Measure once in Canvas · stream sixty frames a second cleanly' },
+            { hero: 'NO MORE REFLOW', sub: 'Zero getBoundingClientRect stalls during live BPM title slams' },
+            { hero: 'SPACE & WEIGHT', sub: 'Tighter rags, honest baselines, and mathematical line symmetry' },
+            { hero: 'ROLL THE CREDITS', sub: 'Every lyric beat pre-verified inside broadcast title-safe bounds' }
+          ]
+        },
+        poortaste: {
+          palette: { bg: '#f4efe3', bar: '#1b1813', block: '#c8371c', ink: '#1b1813', dark: '#f4efe3' },
+          beats: [
+            { hero: 'POOR TASTE', sub: 'Experimental computational design system powered by Pretext' },
+            { hero: 'RAW GEOMETRY', sub: 'Brutalist slabs locked cleanly to exact typographic advance widths' },
+            { hero: 'SHADERS × TYPE', sub: 'WebGL displacement paired with deterministic line measurements' },
+            { hero: 'SHIP IT LOUD', sub: 'Exportable to SVG posters, Three.js canvases, or production video' }
+          ]
+        },
+        kreate: {
+          palette: { bg: '#181a17', bar: '#266b43', block: '#e5a93c', ink: '#f4efe3', dark: '#181a17' },
+          beats: [
+            { hero: 'KREATE AGENT', sub: 'Automated motion typography with zero guessed dimensions' },
+            { hero: 'PRE-FLIGHT CHECK', sub: 'Pretext verifies line counts, overflow, and contrast before render' },
+            { hero: 'MULTI-SCRIPT', sub: 'AGI 春天到了 · بدأت الرحلة — accurate across Latin, CJK & Arabic' },
+            { hero: 'RENDER READY', sub: 'Deterministic frame manifests ready for Remotion & FFmpeg pipelines' }
+          ]
+        }
+      };
+
+      const STAGE_W = 960;
+      const STAGE_H = 540;
+      const TOTAL_SEC = 12.0;
+      const BEAT_SEC = 3.0;
+
+      const cinemaCanvas = document.getElementById('cinema-canvas');
+      const cCtx = cinemaCanvas.getContext('2d');
+      let seqKey = 'saul';
+      let bpm = 118;
+      let playing = true;
+      let playTime = 0.85;
+      let showSafeZones = true;
+      let compiledBeats = [];
+      let manifestObj = null;
+
+      function sizeCinema() {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        cinemaCanvas.width = STAGE_W * dpr;
+        cinemaCanvas.height = STAGE_H * dpr;
+        cCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function parseScriptLines(raw) {
+        const rows = raw.split('\n').map((l) => l.trim()).filter(Boolean);
+        const out = [];
+        for (let i = 0; i < 4; i++) {
+          const line = rows[i] || `SCENE 0${i + 1} | Measured cleanly with Pretext`;
+          const parts = line.split('|');
+          out.push({
+            hero: (parts[0] || 'UNTITLED').trim(),
+            sub: (parts[1] || 'Auto-balanced subtitle block').trim()
+          });
+        }
+        return out;
+      }
+
+      // Cold Path: compile sequence choreography with Pretext
+      function compileSequence() {
+        if (!P) return;
+        const t0 = performance.now();
+        const preset = SEQUENCES[seqKey];
+        const beats = parseScriptLines(document.getElementById('script-editor').value);
+        const safeW = STAGE_W * 0.78;
+        const subBoxMaxW = STAGE_W * 0.62;
+
+        let overflowCount = 0;
+        compiledBeats = beats.map((b, idx) => {
+          // Fit hero word/title cleanly inside safe width using fitFontSize
+          const heroFontSize = P.fitFontSize((sz) => {
+            const h = P.prepare(b.hero, `800 ${sz}px Fraunces`);
+            return P.measureLineStats(h, safeW - 44).lineCount <= 1;
+          }, { min: 28, max: 92 });
+
+          const heroFont = `800 ${heroFontSize}px Fraunces`;
+          const heroLH = Math.round(heroFontSize * 1.15);
+          const heroWidth = P.measureNaturalWidth(P.prepare(b.hero, heroFont));
+          const heroPlaced = P.layoutBox({
+            text: b.hero,
+            font: heroFont,
+            width: Math.ceil(heroWidth) + 2,
+            height: heroLH,
+            lineHeight: heroLH,
+            align: { h: 'center', v: 'middle' }
+          });
+
+          // Balance subtitle using prettyWidth
+          const subFont = '500 20px Inter';
+          const subLH = 28;
+          const subPrep = P.prepareWithSegments(b.sub, subFont);
+          const balancedSubW = P.prettyWidth((w) => {
+            let lineCount = 0;
+            let lastLineWidth = 0;
+            P.walkLineRanges(subPrep, w, (r) => {
+              lineCount += 1;
+              lastLineWidth = r.width;
+            });
+            return { lineCount, lastLineWidth };
+          }, subBoxMaxW, { minWidth: 260, minLastLineRatio: 0.32 });
+
+          const subPlaced = P.layoutBox({
+            text: b.sub,
+            font: subFont,
+            width: balancedSubW,
+            height: 110,
+            lineHeight: subLH,
+            align: { h: 'center', v: 'top' }
+          });
+
+          if (heroWidth > safeW || balancedSubW > safeW) overflowCount += 1;
+
+          return {
+            index: idx,
+            startSec: idx * BEAT_SEC,
+            endSec: (idx + 1) * BEAT_SEC,
+            hero: b.hero,
+            heroFont,
+            heroFontSize,
+            heroWidth,
+            heroLH,
+            heroPlaced,
+            sub: b.sub,
+            subFont,
+            subLH,
+            balancedSubW,
+            subPlaced,
+            layoutMode: idx % 4
+          };
+        });
+
+        const compileMs = performance.now() - t0;
+        manifestObj = {
+          sequence: seqKey,
+          bpm,
+          resolution: { width: STAGE_W, height: STAGE_H },
+          safeMarginPct: 10,
+          overflows: overflowCount,
+          scenes: compiledBeats.map((cb) => ({
+            scene: cb.index + 1,
+            time: [cb.startSec, cb.endSec],
+            hero: { text: cb.hero, font: cb.heroFont, widthPx: Math.round(cb.heroWidth) },
+            subtitle: { balancedWidthPx: cb.balancedSubW, lines: cb.subPlaced.lineCount }
+          }))
+        };
+
+        document.getElementById('hud-compile').textContent = compileMs.toFixed(2) + ' ms';
+        document.getElementById('hud-safe').textContent = overflowCount === 0 ? 'PASS (0 overflow)' : `WARN (${overflowCount})`;
+        document.getElementById('manifest-preview').textContent = JSON.stringify(manifestObj, null, 2);
+      }
+
+      function easeOutCubic(x) {
+        return 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
+      }
+
+      function paintCinemaFrame(tSec) {
+        if (!compiledBeats.length) return;
+        const preset = SEQUENCES[seqKey];
+        const pal = preset.palette;
+        const beatIdx = Math.min(3, Math.floor(tSec / BEAT_SEC));
+        const b = compiledBeats[beatIdx];
+        const localT = (tSec - b.startSec) / BEAT_SEC; // 0..1
+        const enter = easeOutCubic(Math.min(1, localT / 0.28));
+        const exit = localT > 0.85 ? easeOutCubic((1 - localT) / 0.15) : 1;
+        const alpha = Math.min(enter, exit);
+        const pulse = Math.sin(tSec * (bpm / 60) * Math.PI * 2) * 0.5 + 0.5;
+
+        cCtx.fillStyle = pal.bg;
+        cCtx.fillRect(0, 0, STAGE_W, STAGE_H);
+
+        // Saul Bass geometric backdrop shapes
+        cCtx.save();
+        const tilt = (b.index % 2 === 0 ? -1 : 1) * (0.045 + 0.015 * (1 - enter));
+        cCtx.translate(STAGE_W / 2, STAGE_H / 2);
+        cCtx.rotate(tilt);
+
+        const slabW = b.heroWidth + 72;
+        const slabH = b.heroLH + 24;
+        cCtx.fillStyle = pal.bar;
+        cCtx.globalAlpha = 0.94 * alpha;
+        const slideX = (1 - enter) * (b.index % 2 === 0 ? -140 : 140);
+        cCtx.fillRect(-slabW / 2 + slideX, -slabH / 2 - 42, slabW, slabH);
+
+        // Secondary accent wedge / rhythm block
+        cCtx.fillStyle = pal.block;
+        cCtx.globalAlpha = 0.85 * alpha;
+        const wedgeW = 110 + pulse * 26;
+        cCtx.fillRect(-b.balancedSubW / 2 - 18, 36 + (1 - enter) * 28, wedgeW, 8);
+        cCtx.restore();
+
+        // Draw Hero Title synced with Pretext-fitted size
+        cCtx.save();
+        cCtx.translate(STAGE_W / 2 + slideX, STAGE_H / 2 - 42);
+        cCtx.rotate(tilt);
+        cCtx.globalAlpha = alpha;
+        cCtx.font = b.heroFont;
+        cCtx.fillStyle = pal.bg === '#f4efe3' ? '#f4efe3' : '#faf7f0';
+        cCtx.textAlign = 'center';
+        cCtx.textBaseline = 'middle';
+        cCtx.fillText(b.hero, 0, 2);
+        cCtx.restore();
+
+        // Draw Pretext-balanced Subtitle Runs
+        const subOriginX = (STAGE_W - b.balancedSubW) / 2;
+        const subOriginY = STAGE_H / 2 + 56 + (1 - enter) * 20;
+        cCtx.save();
+        cCtx.globalAlpha = alpha;
+        cCtx.translate(subOriginX, subOriginY);
+        P.renderRunsToCanvas(cCtx, b.subPlaced, { font: b.subFont, fill: pal.ink });
+
+        if (showSafeZones) {
+          cCtx.strokeStyle = 'rgba(228, 179, 67, 0.78)';
+          cCtx.setLineDash([3, 3]);
+          cCtx.lineWidth = 1;
+          for (const r of b.subPlaced.runs) {
+            cCtx.strokeRect(r.x, r.y, r.width, b.subLH);
+          }
+        }
+        cCtx.restore();
+
+        // Broadcast 10% Safe Zone + HUD Corner Marker
+        if (showSafeZones) {
+          cCtx.save();
+          const mx = STAGE_W * 0.1;
+          const my = STAGE_H * 0.1;
+          cCtx.strokeStyle = 'rgba(200, 55, 28, 0.65)';
+          cCtx.setLineDash([6, 4]);
+          cCtx.lineWidth = 1.25;
+          cCtx.strokeRect(mx, my, STAGE_W - mx * 2, STAGE_H - my * 2);
+
+          cCtx.fillStyle = pal.bar;
+          cCtx.font = '700 11px "Space Mono", monospace';
+          cCtx.fillText(`SAFE ZONE 90% · SCENE 0${beatIdx + 1} · FIT=${b.heroFontSize}px`, mx + 8, my + 18);
+          cCtx.restore();
+        }
+
+        // Bottom beat progress bar
+        cCtx.fillStyle = pal.bar;
+        cCtx.fillRect(0, STAGE_H - 5, (tSec / TOTAL_SEC) * STAGE_W, 5);
+      }
+
+      // ================================================================
+      // TAB B: Procedural Editorial Spread Engine
+      // ================================================================
+      const SPREAD_W = 960;
+      const SPREAD_H = 600;
+      const spreadCanvas = document.getElementById('spread-canvas');
+      const sCtx = spreadCanvas.getContext('2d');
+
+      const SPREAD_HEADLINES = [
+        'COMPUTATIONAL TYPE SYSTEMS',
+        'GEOMETRY MEETS PROSE',
+        'ARCHITECTURE OF THE LINE',
+        'RHYTHM WITHOUT REFLOW'
+      ];
+      const SPREAD_QUOTES = [
+        'Every column width is a physical negotiation between glyph metrics, optical rhythm, and architectural negative space.',
+        'When layout becomes pure arithmetic, editorial design stops fighting the DOM and starts behaving like print.'
+      ];
+      const SPREAD_BODY =
+        "Good editorial systems balance micro-typography with macro-architecture. In a traditional browser workflow, changing a photograph's position on a magazine page forces expensive layout passes across dozens of DOM nodes. Using Pretext, we measure every word and segment once against the browser's own font shaper, solve global Knuth-Plass breaks for left-page prose, and stream float-carved lines around procedural artwork on the right page in under two milliseconds. Notice how the pull quote never leaves an awkward orphan word and every line snaps cleanly to the baseline grid.";
+
+      let spreadSeed = 1;
+      let showGrid = true;
+      let compiledSpread = null;
+
+      function sizeSpread() {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        spreadCanvas.width = SPREAD_W * dpr;
+        spreadCanvas.height = SPREAD_H * dpr;
+        sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function composeSpread(seed) {
+        if (!P) return;
+        const t0 = performance.now();
+        const rng = (n) => Math.abs(Math.sin(seed * 12.9898 + n * 78.233)) % 1;
+
+        const headline = SPREAD_HEADLINES[seed % SPREAD_HEADLINES.length];
+        const quote = SPREAD_QUOTES[seed % SPREAD_QUOTES.length];
+
+        // 1. Fit monumental headline to left-page + bridge span
+        const headSpanW = 410;
+        const headSize = P.fitFontSize((sz) => {
+          return P.measureLineStats(P.prepare(headline, `800 ${sz}px Fraunces`), headSpanW).lineCount <= 2;
+        }, { min: 28, max: 58 });
+        const headFont = `800 ${headSize}px Fraunces`;
+        const headLH = Math.round(headSize * 1.05);
+        const headPlaced = P.layoutBox({
+          text: headline,
+          font: headFont,
+          width: headSpanW,
+          lineHeight: headLH,
+          align: { h: 'left', v: 'top' }
+        });
+
+        // 2. Balance pull-quote via prettyWidth
+        const quoteFont = 'italic 600 18px Fraunces';
+        const quoteLH = 26;
+        const qPrep = P.prepareWithSegments(quote, quoteFont);
+        const quoteBalW = P.prettyWidth((w) => {
+          let lineCount = 0;
+          let lastLineWidth = 0;
+          P.walkLineRanges(qPrep, w, (r) => { lineCount += 1; lastLineWidth = r.width; });
+          return { lineCount, lastLineWidth };
+        }, 390, { minWidth: 250, minLastLineRatio: 0.35 });
+        const quoteRes = P.layoutWithLines(qPrep, quoteBalW, quoteLH);
+
+        // 3. Left page Knuth-Plass body column
+        const bodyFont = '400 14px Inter';
+        const bodyLH = 21;
+        const words = SPREAD_BODY.split(/\s+/);
+        const wAB = P.measureNaturalWidth(P.prepare('a b', bodyFont));
+        const wNo = P.measureNaturalWidth(P.prepare('ab', bodyFont));
+        const spaceWidth = Math.max(2, wAB - wNo);
+        const wordWidths = words.map((w) => P.measureNaturalWidth(P.prepare(w, bodyFont)));
+        const kpColW = 390;
+        const kpGroups = P.optimalBreaks(wordWidths, { maxWidth: kpColW, spaceWidth, lastLineFree: true });
+        const kpLines = kpGroups.map((idxs) => idxs.map((i) => words[i]).join(' '));
+
+        // 4. Right page float-carved prose around procedural graphic block
+        const rightX = 508;
+        const rightW = 408;
+        const artW = 156 + Math.round(rng(1) * 44);
+        const artH = 164 + Math.round(rng(2) * 36);
+        const artOnLeft = seed % 2 === 0;
+        const artX = artOnLeft ? rightX : rightX + rightW - artW;
+        const artY = 120 + Math.round(rng(3) * 100);
+
+        const bodyPrep = P.prepareWithSegments(SPREAD_BODY + ' ' + SPREAD_BODY, bodyFont);
+        const rightLines = [];
+        let cursor = { segmentIndex: 0, graphemeIndex: 0 };
+        let y = 76;
+        while (y + bodyLH <= SPREAD_H - 52) {
+          const overlapsArt = y + bodyLH > artY - 10 && y < artY + artH + 10;
+          const sx = overlapsArt && artOnLeft ? artX + artW + 18 : rightX;
+          const sw = overlapsArt ? rightW - artW - 18 : rightW;
+          const range = P.layoutNextLineRange(bodyPrep, sw, cursor);
+          if (!range) break;
+          const line = P.materializeLineRange(bodyPrep, range);
+          rightLines.push({ text: line.text, x: sx, y });
+          cursor = range.end;
+          y += bodyLH;
+        }
+
+        const accentPalette = ['#c8371c', '#266b43', '#234c78', '#b86814'][seed % 4];
+        compiledSpread = {
+          seed,
+          headline,
+          headFont,
+          headLH,
+          headPlaced,
+          quoteFont,
+          quoteLH,
+          quoteLines: quoteRes.lines,
+          bodyFont,
+          bodyLH,
+          kpLines,
+          rightX,
+          rightW,
+          artRect: { x: artX, y: artY, w: artW, h: artH },
+          rightLines,
+          accent: accentPalette
+        };
+
+        document.getElementById('hud-compile').textContent = (performance.now() - t0).toFixed(2) + ' ms';
+        document.getElementById('seed-readout').textContent = `Seed #${seed}`;
+      }
+
+      function paintSpread() {
+        if (!compiledSpread) return;
+        const sp = compiledSpread;
+        sCtx.fillStyle = '#faf7f0';
+        sCtx.fillRect(0, 0, SPREAD_W, SPREAD_H);
+
+        // Baseline grid
+        if (showGrid) {
+          sCtx.save();
+          sCtx.strokeStyle = 'rgba(205, 194, 166, 0.42)';
+          sCtx.lineWidth = 1;
+          for (let gy = 48; gy < SPREAD_H - 36; gy += 21) {
+            sCtx.beginPath();
+            sCtx.moveTo(36, gy);
+            sCtx.lineTo(SPREAD_W - 36, gy);
+            sCtx.stroke();
+          }
+          sCtx.restore();
+        }
+
+        // Center magazine gutter fold
+        sCtx.save();
+        const gutterGrad = sCtx.createLinearGradient(SPREAD_W / 2 - 18, 0, SPREAD_W / 2 + 18, 0);
+        gutterGrad.addColorStop(0, 'rgba(27,24,19,0)');
+        gutterGrad.addColorStop(0.5, 'rgba(27,24,19,0.09)');
+        gutterGrad.addColorStop(1, 'rgba(27,24,19,0)');
+        sCtx.fillStyle = gutterGrad;
+        sCtx.fillRect(SPREAD_W / 2 - 18, 0, 36, SPREAD_H);
+        sCtx.restore();
+
+        // Folio headers
+        sCtx.fillStyle = '#6f6450';
+        sCtx.font = '700 10px "Space Mono", monospace';
+        sCtx.textBaseline = 'top';
+        sCtx.fillText(`FOLIO 0${sp.seed} · PRETEXT PROCEDURAL SPREAD`, 44, 24);
+        sCtx.fillText(`KNUTH–PLASS + FLOAT FLOW`, SPREAD_W - 210, 24);
+
+        // Left Page: Headline
+        sCtx.save();
+        sCtx.translate(44, 62);
+        P.renderRunsToCanvas(sCtx, sp.headPlaced, { font: sp.headFont, fill: '#1b1813' });
+        sCtx.restore();
+
+        // Left Page: Balanced Pull Quote
+        const quoteY = 62 + sp.headPlaced.blockHeight + 24;
+        sCtx.fillStyle = sp.accent;
+        sCtx.fillRect(44, quoteY, 4, sp.quoteLines.length * sp.quoteLH);
+        sCtx.font = sp.quoteFont;
+        sCtx.fillStyle = sp.accent;
+        sCtx.textBaseline = 'top';
+        for (let i = 0; i < sp.quoteLines.length; i++) {
+          sCtx.fillText(sp.quoteLines[i].text, 60, quoteY + i * sp.quoteLH);
+        }
+
+        // Left Page: Knuth-Plass Body
+        const bodyStartY = quoteY + sp.quoteLines.length * sp.quoteLH + 26;
+        sCtx.font = sp.bodyFont;
+        sCtx.fillStyle = '#1b1813';
+        for (let i = 0; i < sp.kpLines.length; i++) {
+          const ly = bodyStartY + i * sp.bodyLH;
+          if (ly + sp.bodyLH > SPREAD_H - 36) break;
+          sCtx.fillText(sp.kpLines[i], 44, ly);
+        }
+
+        // Right Page: Procedural Bauhaus/Editorial Art Block
+        const ar = sp.artRect;
+        sCtx.fillStyle = '#1b1813';
+        sCtx.fillRect(ar.x, ar.y, ar.w, ar.h);
+        sCtx.fillStyle = sp.accent;
+        sCtx.beginPath();
+        sCtx.arc(ar.x + ar.w * 0.52, ar.y + ar.h * 0.48, Math.min(ar.w, ar.h) * 0.34, 0, Math.PI * 2);
+        sCtx.fill();
+        sCtx.fillStyle = '#faf7f0';
+        sCtx.font = '700 10px "Space Mono", monospace';
+        sCtx.fillText(`FIG. ${sp.seed}`, ar.x + 12, ar.y + ar.h - 20);
+
+        // Right Page: Float-carved lines around art block
+        sCtx.font = sp.bodyFont;
+        sCtx.fillStyle = '#1b1813';
+        for (const rl of sp.rightLines) {
+          sCtx.fillText(rl.text, rl.x, rl.y);
+        }
+      }
+
+      // Bindings
+      function loadPresetIntoEditor(key) {
+        seqKey = key;
+        const preset = SEQUENCES[key];
+        document.getElementById('script-editor').value = preset.beats
+          .map((b) => `${b.hero} | ${b.sub}`)
+          .join('\n');
+        compileSequence();
+      }
+
+      document.getElementById('tab-motion').addEventListener('click', () => {
+        activeTab = 'motion';
+        document.getElementById('tab-motion').setAttribute('aria-pressed', 'true');
+        document.getElementById('tab-spread').setAttribute('aria-pressed', 'false');
+        document.getElementById('pane-motion').classList.add('active');
+        document.getElementById('pane-spread').classList.remove('active');
+        document.getElementById('motion-controls').style.display = 'inline-flex';
+        document.getElementById('spread-controls').style.display = 'none';
+        document.getElementById('hud-mode').textContent = 'Title Sequencer';
+        compileSequence();
+      });
+
+      document.getElementById('tab-spread').addEventListener('click', () => {
+        activeTab = 'spread';
+        document.getElementById('tab-motion').setAttribute('aria-pressed', 'false');
+        document.getElementById('tab-spread').setAttribute('aria-pressed', 'true');
+        document.getElementById('pane-motion').classList.remove('active');
+        document.getElementById('pane-spread').classList.add('active');
+        document.getElementById('motion-controls').style.display = 'none';
+        document.getElementById('spread-controls').style.display = 'inline-flex';
+        document.getElementById('hud-mode').textContent = 'Editorial Spread';
+        composeSpread(spreadSeed);
+        paintSpread();
+      });
+
+      document.getElementById('seq-select').addEventListener('change', (e) => loadPresetIntoEditor(e.target.value));
+      document.getElementById('script-editor').addEventListener('input', compileSequence);
+      document.getElementById('bpm-slider').addEventListener('input', (e) => {
+        bpm = parseInt(e.target.value, 10);
+        document.getElementById('bpm-val').textContent = String(bpm);
+        compileSequence();
+      });
+      document.getElementById('show-safe').addEventListener('change', (e) => { showSafeZones = e.target.checked; });
+
+      document.getElementById('btn-play').addEventListener('click', (e) => {
+        playing = !playing;
+        e.target.textContent = playing ? 'Pause' : 'Play';
+      });
+      document.getElementById('time-scrubber').addEventListener('input', (e) => {
+        playTime = parseFloat(e.target.value);
+        playing = false;
+        document.getElementById('btn-play').textContent = 'Play';
+        paintCinemaFrame(playTime);
+        document.getElementById('time-readout').textContent = `${playTime.toFixed(2)}s / 12.0s`;
+      });
+
+      document.getElementById('btn-frame-svg').addEventListener('click', () => {
+        const beatIdx = Math.min(3, Math.floor(playTime / BEAT_SEC));
+        const b = compiledBeats[beatIdx];
+        if (!b) return;
+        const svg = P.runsToSVG(b.subPlaced, { font: b.subFont, fill: SEQUENCES[seqKey].palette.ink });
+        const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `kreate-scene-${beatIdx + 1}.svg`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('btn-manifest').addEventListener('click', () => {
+        if (!manifestObj) return;
+        const blob = new Blob([JSON.stringify(manifestObj, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'kreate-manifest.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('btn-gen-spread').addEventListener('click', () => {
+        spreadSeed = (spreadSeed % 99) + 1;
+        composeSpread(spreadSeed);
+        paintSpread();
+      });
+      document.getElementById('show-grid').addEventListener('change', (e) => {
+        showGrid = e.target.checked;
+        paintSpread();
+      });
+      document.getElementById('btn-spread-svg').addEventListener('click', () => {
+        if (!compiledSpread) return;
+        const svg = P.runsToSVG(compiledSpread.headPlaced, { font: compiledSpread.headFont, fill: '#1b1813' });
+        const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `editorial-spread-seed-${compiledSpread.seed}.svg`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      let lastTs = performance.now();
+      function frameLoop(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+        if (activeTab === 'motion') {
+          if (playing) {
+            playTime = (playTime + dt) % TOTAL_SEC;
+            document.getElementById('time-scrubber').value = playTime.toFixed(2);
+            document.getElementById('time-readout').textContent = `${playTime.toFixed(2)}s / 12.0s`;
+          }
+          paintCinemaFrame(playTime);
+        }
+        requestAnimationFrame(frameLoop);
+      }
+
+      try {
+        await document.fonts.ready;
+        await Promise.all([
+          document.fonts.load('800 56px Fraunces'),
+          document.fonts.load('italic 600 18px Fraunces'),
+          document.fonts.load('500 20px Inter'),
+          document.fonts.load('400 14px Inter'),
+          document.fonts.load('700 11px "Space Mono"')
+        ]);
+        P = window.pretext;
+        if (!P) throw new Error('window.pretext failed to load');
+        sizeCinema();
+        sizeSpread();
+        loadPresetIntoEditor('saul');
+        composeSpread(spreadSeed);
+        document.getElementById('status').textContent =
+          'Ready — edit scenes, scrub the timeline, or switch to Procedural Magazine Spread to compose fresh spreads in real time.';
+        requestAnimationFrame(frameLoop);
+      } catch (err) {
+        document.getElementById('status').textContent = 'Error: ' + err.message;
+        console.error(err);
+      }
+    })();
+  </script>
+</body>
+</html>

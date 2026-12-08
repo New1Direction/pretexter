@@ -1,0 +1,409 @@
+/* Pretexter Demo Lab — Warm Paper Editorial Stylesheet */
+:root {
+  --paper: #f4efe3;
+  --paper-2: #ece4d2;
+  --paper-card: #faf7f0;
+  --ink: #1b1813;
+  --ink-2: #46402f;
+  --ink-3: #6f6450;
+  --accent: #c8371c;
+  --accent-deep: #9c2a13;
+  --rule: #cdc2a6;
+  --ok: #266b43;
+  --warn: #a65c14;
+  --inter: 'Inter', sans-serif;
+  --display: 'Fraunces', Georgia, serif;
+  --mono: 'Space Mono', monospace;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--inter);
+  line-height: 1.5;
+  font-size: 15px;
+}
+
+a { color: var(--accent-deep); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Top Navigation */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(244, 239, 227, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--rule);
+}
+
+.topbar-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 12px clamp(18px, 4vw, 48px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+.brand:hover { text-decoration: none; }
+
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--accent);
+  font-family: Georgia, serif;
+  font-weight: 700;
+  font-size: 19px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.nav-pill {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  color: var(--ink-2);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.nav-pill:hover {
+  background: var(--paper-2);
+  border-color: var(--rule);
+  text-decoration: none;
+  color: var(--ink);
+}
+.nav-pill[aria-current="page"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Main Container */
+.wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 52px) clamp(18px, 4vw, 48px) 72px;
+}
+
+.kicker {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.kicker::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+h1 {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(2rem, 4.5vw, 3.2rem);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+
+h2 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.45rem;
+  letter-spacing: -0.02em;
+  margin: 0 0 6px;
+}
+
+h3 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.12rem;
+  margin: 0 0 6px;
+}
+
+.lead {
+  color: var(--ink-2);
+  max-width: 68ch;
+  margin: 12px 0 0;
+  font-size: 1.02rem;
+}
+
+/* Telemetry HUD */
+.hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0 18px;
+}
+
+.hud-chip {
+  background: var(--paper-card);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 7px 12px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.hud-label {
+  font-family: var(--mono);
+  font-size: 0.67rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+}
+
+.hud-val {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.hud-val.ok { color: var(--ok); }
+.hud-val.accent { color: var(--accent); }
+
+/* Controls & Panels */
+.panel {
+  background: var(--paper-card);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  padding: clamp(16px, 2.5vw, 24px);
+  box-shadow: 0 1px 0 rgba(27, 24, 19, 0.04);
+}
+
+.panel + .panel { margin-top: 24px; }
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+  padding: 14px 18px;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  margin-bottom: 18px;
+}
+
+.ctrl-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ctrl-label {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+}
+
+.ctrl-readout {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--accent-deep);
+  min-width: 44px;
+}
+
+/* Segmented Toggle */
+.seg {
+  display: inline-flex;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--paper-card);
+}
+
+.seg button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 6px 13px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.seg button.accent-active[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Buttons & Inputs */
+.btn {
+  appearance: none;
+  border: 1.5px solid var(--ink);
+  background: var(--paper-card);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, transform 0.08s;
+}
+.btn:hover { background: var(--paper-2); }
+.btn:active { transform: translateY(1px); }
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent-deep);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--accent-deep); color: #fff; }
+
+.btn-sm {
+  padding: 4px 10px;
+  font-size: 0.7rem;
+}
+
+select, input[type="text"], textarea {
+  font-family: var(--inter);
+  font-size: 0.88rem;
+  color: var(--ink);
+  background: var(--paper-card);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+select:focus, input[type="text"]:focus, textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+input[type="range"] {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.check-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--ink-2);
+  cursor: pointer;
+  user-select: none;
+}
+.check-pill input { accent-color: var(--accent); cursor: pointer; }
+
+/* Canvas & Stage Frames */
+.stage {
+  background: #fffdf8;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  overflow: hidden;
+  position: relative;
+}
+
+.stage canvas {
+  display: block;
+}
+
+/* Tags & Badges */
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.api-tag {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+  color: var(--ink-2);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.badge-ok { background: #e1efe6; color: var(--ok); }
+.badge-warn { background: #f8ebd8; color: var(--warn); }
+.badge-err { background: #fae1dc; color: var(--accent-deep); }
+.badge-info { background: var(--paper-2); color: var(--ink-2); }
+
+.mono-note {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: var(--ink-3);
+}
+
+.code-block {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  background: #1d1a15;
+  color: #f4efe3;
+  padding: 14px 16px;
+  border-radius: 10px;
+  overflow: auto;
+  margin: 0;
+}
+
+.status-banner {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--ink-2);
+  margin-top: 12px;
+}

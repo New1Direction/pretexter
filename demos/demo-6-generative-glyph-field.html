@@ -1,0 +1,736 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>06 · Generative Glyph Material — Pretexter Demo Lab</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231b1813'/><text x='16' y='24' font-family='Georgia,serif' font-size='23' font-weight='700' text-anchor='middle' fill='%23c8371c'>P</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..800;1,9..144,300..800&family=Inter:ital,wght@0,300..800;1,300..800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./shared.css" />
+  <style>
+    .glyph-stage {
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--ink);
+      position: relative;
+      background: #f4efe3;
+      touch-action: none;
+    }
+    #glyph-canvas {
+      width: 100%;
+      height: 560px;
+      display: block;
+      cursor: crosshair;
+    }
+    .drop-banner {
+      display: none;
+      margin-top: 10px;
+      padding: 12px 16px;
+      border: 1.5px dashed var(--accent);
+      border-radius: 10px;
+      background: var(--paper-2);
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .drop-banner.open { display: flex; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark">P</span>
+        <span>Pretexter Demo Lab</span>
+      </a>
+      <nav class="nav-links" aria-label="Demo Navigation">
+        <a class="nav-pill" href="./index.html">Hub</a>
+        <a class="nav-pill" href="./demo-1-orbital-flow.html">01 Orbital Flow</a>
+        <a class="nav-pill" href="./demo-2-typesetter-arena.html">02 Typesetter Arena</a>
+        <a class="nav-pill" href="./demo-3-rich-and-virtual.html">03 Rich + 10k Feed</a>
+        <a class="nav-pill" href="./demo-4-multitarget-and-linter.html">04 Multi-Target + Linter</a>
+        <a class="nav-pill" href="./demo-5-poortaste-3d-shader.html">05 3D + Shaders</a>
+        <a class="nav-pill" href="./demo-6-generative-glyph-field.html" aria-current="page">06 Glyph Material</a>
+        <a class="nav-pill" href="./demo-7-kreate-title-studio.html">07 Kreate Studio</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="kicker">Demo 06 · Generative Text Art · measureNaturalWidth + Ink Density Palette</div>
+    <h1>Proportional Typography as Physical Material</h1>
+    <p class="lead">
+      Every glyph across 3 weights (<code>300/500/800</code>) and normal/italic styles is calibrated once via
+      <code>prepare()</code> + <code>measureNaturalWidth()</code> alongside its real rasterized ink luminance.
+      Characters become sculptural light and shadow — compare naive monospace against Pretext variable-weight
+      proportional glyphs in real time.
+    </p>
+
+    <div class="hud" aria-live="polite">
+      <div class="hud-chip"><span class="hud-label">Palette Glyphs</span><span class="hud-val" id="hud-pal">0</span></div>
+      <div class="hud-chip"><span class="hud-label">Glyphs / Frame</span><span class="hud-val" id="hud-glyphs">0</span></div>
+      <div class="hud-chip"><span class="hud-label">Render Time</span><span class="hud-val ok" id="hud-ms">0.00 ms</span></div>
+      <div class="hud-chip"><span class="hud-label">DOM Reflows</span><span class="hud-val ok">0</span></div>
+    </div>
+
+    <section class="panel">
+      <div class="controls">
+        <div class="ctrl-group">
+          <span class="ctrl-label">Source</span>
+          <div class="seg" role="group" aria-label="Material Source">
+            <button type="button" id="src-sdf" aria-pressed="true" class="accent-active">3D Lit Sculpture</button>
+            <button type="button" id="src-fluid" aria-pressed="false">Fluid Ink</button>
+            <button type="button" id="src-portrait" aria-pressed="false">Portrait Split</button>
+            <button type="button" id="src-upload" aria-pressed="false">Upload Image</button>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Typeface</span>
+          <select id="pack-select">
+            <option value="fraunces">Editorial Serif (Fraunces)</option>
+            <option value="inter">Swiss Grotesk (Inter)</option>
+            <option value="katakana">Katakana + Latin</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Theme</span>
+          <select id="theme-select">
+            <option value="newsprint">Warm Newsprint</option>
+            <option value="phosphor">Phosphor Noir</option>
+            <option value="riso">Vermilion Risograph</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Density</span>
+          <input type="range" id="size-slider" min="11" max="20" step="1" value="14" />
+          <span class="ctrl-readout" id="size-val">14px</span>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Contrast</span>
+          <input type="range" id="contrast-slider" min="70" max="180" step="5" value="120" />
+        </div>
+
+        <div class="ctrl-group" id="split-group" style="display:none">
+          <span class="ctrl-label">Split Wipe</span>
+          <input type="range" id="split-slider" min="10" max="90" step="1" value="48" />
+          <span class="ctrl-readout" id="split-val">48%</span>
+        </div>
+
+        <div class="ctrl-group">
+          <button type="button" class="btn btn-sm" id="btn-png">Export PNG</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btn-svg">Export SVG</button>
+        </div>
+      </div>
+
+      <div class="drop-banner" id="drop-banner">
+        <span class="mono-note">Drop any PNG/JPG/WebP onto the canvas or pick a file to convert it into proportional glyph material:</span>
+        <input type="file" id="file-input" accept="image/*" />
+      </div>
+
+      <div class="glyph-stage" id="glyph-stage">
+        <canvas id="glyph-canvas"></canvas>
+      </div>
+      <div class="status-banner" id="status">Calibrating proportional glyph palette…</div>
+    </section>
+  </main>
+
+  <script src="../mcp/dist/pretext-browser.js"></script>
+  <script>
+    (async function () {
+      const THEMES = {
+        newsprint: { bg: '#f4efe3', ink: '#1b1813', accent: '#c8371c', monoInk: '#6f6450' },
+        phosphor: { bg: '#101210', ink: '#e8efe2', accent: '#7fff6b', monoInk: '#6d8a68' },
+        riso: { bg: '#faf4e8', ink: '#c8371c', accent: '#1b1813', monoInk: '#8f6c58' }
+      };
+
+      const PACKS = {
+        fraunces: {
+          family: 'Fraunces, Georgia, serif',
+          weights: [300, 500, 800],
+          styles: ['normal', 'italic'],
+          chars: ' .,:;!+-=*#@%&abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+        },
+        inter: {
+          family: 'Inter, sans-serif',
+          weights: [300, 500, 800],
+          styles: ['normal', 'italic'],
+          chars: ' .,:;!+-=*#@%&abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+        },
+        katakana: {
+          family: '"Hiragino Kaku Gothic ProN", Inter, sans-serif',
+          weights: [400, 700],
+          styles: ['normal'],
+          chars: ' .,:;+-=*#@アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン'
+        }
+      };
+
+      const MONO_RAMP = ' .`-_:,;^=+/|)\\!?0oOQ#%@';
+
+      let P = null;
+      let sourceMode = 'sdf'; // 'sdf' | 'fluid' | 'portrait' | 'upload'
+      let packKey = 'fraunces';
+      let themeKey = 'newsprint';
+      let fontSize = 14;
+      let lineHeight = 16;
+      let contrast = 1.2;
+      let splitPct = 0.48;
+
+      let stageW = 960;
+      let stageH = 560;
+      let dpr = window.devicePixelRatio || 1;
+
+      const canvas = document.getElementById('glyph-canvas');
+      const ctx = canvas.getContext('2d');
+
+      // Offscreen rasterizer for palette ink-density calibration
+      const probeCanvas = document.createElement('canvas');
+      probeCanvas.width = 28;
+      probeCanvas.height = 28;
+      const probeCtx = probeCanvas.getContext('2d', { willReadFrequently: true });
+
+      let palette = [];
+      let lut = new Array(256);
+      let monoAdvance = 8.4;
+
+      function measureInkDensity(ch, fontStr) {
+        const s = 28;
+        probeCtx.clearRect(0, 0, s, s);
+        probeCtx.font = fontStr;
+        probeCtx.fillStyle = '#fff';
+        probeCtx.textBaseline = 'middle';
+        probeCtx.fillText(ch, 2, s / 2);
+        const data = probeCtx.getImageData(0, 0, s, s).data;
+        let alphaSum = 0;
+        for (let i = 3; i < data.length; i += 4) alphaSum += data[i];
+        return alphaSum / (255 * s * s);
+      }
+
+      // Cold path: calibrate glyph palette with Pretext measureNaturalWidth + ink density
+      function calibratePalette() {
+        if (!P) return;
+        const pack = PACKS[packKey];
+        lineHeight = Math.round(fontSize * 1.16);
+        const list = [];
+
+        for (const style of pack.styles) {
+          for (const weight of pack.weights) {
+            const fontStr = `${style === 'italic' ? 'italic ' : ''}${weight} ${fontSize}px ${pack.family}`;
+            for (const ch of pack.chars) {
+              if (ch === ' ') continue;
+              const width = P.measureNaturalWidth(P.prepare(ch, fontStr));
+              if (width <= 0.5) continue;
+              const density = measureInkDensity(ch, fontStr);
+              list.push({ char: ch, weight, style, font: fontStr, width, density });
+            }
+          }
+        }
+
+        const maxD = list.reduce((m, e) => (e.density > m ? e.density : m), 0.001);
+        for (const e of list) e.density /= maxD;
+        list.sort((a, b) => a.density - b.density);
+        palette = list;
+
+        const targetW = fontSize * 0.58;
+        monoAdvance = Math.max(5, P.measureNaturalWidth(P.prepare('M', `400 ${fontSize}px "Space Mono", monospace`)));
+
+        for (let b = 0; b < 256; b++) {
+          const target = b / 255;
+          const monoChar = MONO_RAMP[Math.min(MONO_RAMP.length - 1, Math.floor(target * MONO_RAMP.length))];
+          if (target < 0.04) {
+            lut[b] = { monoChar: ' ', prop: null };
+            continue;
+          }
+          let lo = 0;
+          let hi = palette.length - 1;
+          while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (palette[mid].density < target) lo = mid + 1;
+            else hi = mid;
+          }
+          let best = palette[lo];
+          let bestScore = Infinity;
+          const start = Math.max(0, lo - 14);
+          const end = Math.min(palette.length, lo + 14);
+          for (let k = start; k < end; k++) {
+            const e = palette[k];
+            const score = Math.abs(e.density - target) * 2.6 + (Math.abs(e.width - targetW) / targetW) * 0.65;
+            if (score < bestScore) {
+              bestScore = score;
+              best = e;
+            }
+          }
+          lut[b] = { monoChar, prop: best };
+        }
+
+        document.getElementById('hud-pal').textContent = String(palette.length);
+      }
+
+      // Procedural Portrait Chiaroscuro Luminance Grid (140x90)
+      const PORTRAIT_W = 140;
+      const PORTRAIT_H = 90;
+      const portraitBuf = new Float32Array(PORTRAIT_W * PORTRAIT_H);
+
+      function buildPortraitBuffer() {
+        const off = document.createElement('canvas');
+        off.width = PORTRAIT_W;
+        off.height = PORTRAIT_H;
+        const octx = off.getContext('2d');
+        octx.fillStyle = '#050505';
+        octx.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H);
+
+        // Classical sculpted bust silhouette + key/rim light planes
+        const bgGrad = octx.createRadialGradient(84, 34, 6, 70, 45, 72);
+        bgGrad.addColorStop(0, 'rgba(90,90,90,0.45)');
+        bgGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        octx.fillStyle = bgGrad;
+        octx.fillRect(0, 0, PORTRAIT_W, PORTRAIT_H);
+
+        // Shoulders
+        const shGrad = octx.createLinearGradient(34, 62, 108, 90);
+        shGrad.addColorStop(0, '#1c1c1c');
+        shGrad.addColorStop(0.5, '#7e7e7e');
+        shGrad.addColorStop(0.85, '#e8e8e8');
+        shGrad.addColorStop(1, '#2a2a2a');
+        octx.fillStyle = shGrad;
+        octx.beginPath();
+        octx.ellipse(70, 86, 44, 24, 0, Math.PI, 0);
+        octx.fill();
+
+        // Neck shadow & column
+        const nkGrad = octx.createLinearGradient(58, 50, 82, 74);
+        nkGrad.addColorStop(0, '#222');
+        nkGrad.addColorStop(0.7, '#bdbdbd');
+        nkGrad.addColorStop(1, '#444');
+        octx.fillStyle = nkGrad;
+        octx.fillRect(60, 52, 20, 22);
+
+        // Head base form
+        const headGrad = octx.createRadialGradient(80, 32, 4, 70, 38, 30);
+        headGrad.addColorStop(0, '#ffffff');
+        headGrad.addColorStop(0.42, '#c8c8c8');
+        headGrad.addColorStop(0.78, '#4a4a4a');
+        headGrad.addColorStop(1, '#121212');
+        octx.fillStyle = headGrad;
+        octx.beginPath();
+        octx.ellipse(70, 36, 21, 26, -0.05, 0, Math.PI * 2);
+        octx.fill();
+
+        // Brow ridge + eye sockets + nose bridge + cheekbone chiaroscuro
+        octx.fillStyle = 'rgba(15,15,15,0.62)';
+        octx.beginPath();
+        octx.ellipse(62, 34, 5.5, 3.2, 0.08, 0, Math.PI * 2);
+        octx.ellipse(76, 33, 5.2, 3.0, -0.08, 0, Math.PI * 2);
+        octx.fill();
+
+        // Nose highlight & shadow
+        octx.fillStyle = 'rgba(255,255,255,0.88)';
+        octx.beginPath();
+        octx.moveTo(69, 28);
+        octx.lineTo(72, 43);
+        octx.lineTo(68, 43);
+        octx.closePath();
+        octx.fill();
+
+        // Chin & rim highlight
+        octx.strokeStyle = 'rgba(255,255,255,0.9)';
+        octx.lineWidth = 2.2;
+        octx.beginPath();
+        octx.arc(70, 36, 21, -0.9, 0.9);
+        octx.stroke();
+
+        // Mouth shadow
+        octx.fillStyle = 'rgba(20,20,20,0.65)';
+        octx.fillRect(64, 48, 12, 2.2);
+
+        const px = octx.getImageData(0, 0, PORTRAIT_W, PORTRAIT_H).data;
+        for (let i = 0; i < portraitBuf.length; i++) {
+          portraitBuf[i] = px[i * 4] / 255;
+        }
+      }
+      buildPortraitBuffer();
+
+      // Custom Uploaded Image Buffer
+      let uploadedBuf = null;
+      let uploadedW = 0;
+      let uploadedH = 0;
+
+      function loadUserImage(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const w = 160;
+            const h = Math.max(40, Math.round((img.height / Math.max(1, img.width)) * w * 0.75));
+            const off = document.createElement('canvas');
+            off.width = w;
+            off.height = h;
+            const octx = off.getContext('2d');
+            octx.drawImage(img, 0, 0, w, h);
+            const data = octx.getImageData(0, 0, w, h).data;
+            const buf = new Float32Array(w * h);
+            for (let i = 0; i < buf.length; i++) {
+              const r = data[i * 4];
+              const g = data[i * 4 + 1];
+              const b = data[i * 4 + 2];
+              const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+              buf[i] = 1 - lum; // dark ink areas -> high glyph density
+            }
+            uploadedBuf = buf;
+            uploadedW = w;
+            uploadedH = h;
+            setSourceMode('upload');
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // Interactive pointer & fluid impulse state
+      const pointer = { nx: 0.62, ny: 0.35, vx: 0, vy: 0, active: false };
+      const ripples = [];
+
+      canvas.addEventListener('pointermove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const nx = (e.clientX - rect.left) / Math.max(1, rect.width);
+        const ny = (e.clientY - rect.top) / Math.max(1, rect.height);
+        pointer.vx = nx - pointer.nx;
+        pointer.vy = ny - pointer.ny;
+        pointer.nx = nx;
+        pointer.ny = ny;
+        pointer.active = true;
+        if (sourceMode === 'portrait') {
+          splitPct = Math.max(0.08, Math.min(0.92, nx));
+          document.getElementById('split-slider').value = String(Math.round(splitPct * 100));
+          document.getElementById('split-val').textContent = Math.round(splitPct * 100) + '%';
+        }
+      });
+      canvas.addEventListener('pointerdown', (e) => {
+        if (sourceMode === 'fluid') {
+          const rect = canvas.getBoundingClientRect();
+          ripples.push({
+            x: (e.clientX - rect.left) / Math.max(1, rect.width),
+            y: (e.clientY - rect.top) / Math.max(1, rect.height),
+            t0: performance.now() * 0.001
+          });
+          if (ripples.length > 6) ripples.shift();
+        }
+      });
+
+      // Analytical 3D SDF Torus + Sphere Shading
+      function sampleSdfLuminance(u, v, t, lightX, lightY) {
+        const aspect = stageW / Math.max(1, stageH);
+        const px = (u * 2 - 1) * aspect * 1.35;
+        const py = -(v * 2 - 1) * 1.35;
+
+        const ca = Math.cos(t * 0.65);
+        const sa = Math.sin(t * 0.65);
+        const cb = Math.cos(t * 0.42);
+        const sb = Math.sin(t * 0.42);
+
+        // Raymarch origin (0,0,3.1) dir normalize(px, py, -2.2)
+        const invLen = 1 / Math.sqrt(px * px + py * py + 4.84);
+        const dx = px * invLen;
+        const dy = py * invLen;
+        const dz = -2.2 * invLen;
+
+        const sdf = (x, y, z) => {
+          // Rotate point
+          const rx = x * ca - z * sa;
+          const rz = x * sa + z * ca;
+          const ry = y * cb - rz * sb;
+          const rz2 = y * sb + rz * cb;
+          // Torus (R=0.82, r=0.29)
+          const qx = Math.sqrt(rx * rx + rz2 * rz2) - 0.82;
+          const dTorus = Math.sqrt(qx * qx + ry * ry) - 0.29;
+          // Orbiting sphere
+          const sx = Math.cos(t * 1.2) * 1.08;
+          const sy = Math.sin(t * 0.9) * 0.55;
+          const sz = Math.sin(t * 1.2) * 0.85;
+          const dSph = Math.sqrt((x - sx) * (x - sx) + (y - sy) * (y - sy) + (z - sz) * (z - sz)) - 0.26;
+          return Math.min(dTorus, dSph);
+        };
+
+        let dist = 0;
+        let hit = false;
+        for (let step = 0; step < 16; step++) {
+          const x = dx * dist;
+          const y = dy * dist;
+          const z = 2.9 + dz * dist;
+          const d = sdf(x, y, z);
+          if (d < 0.015) {
+            hit = true;
+            // Central-difference normal
+            const eps = 0.01;
+            const nx = sdf(x + eps, y, z) - sdf(x - eps, y, z);
+            const ny = sdf(x, y + eps, z) - sdf(x, y - eps, z);
+            const nz = sdf(x, y, z + eps) - sdf(x, y, z - eps);
+            const nLen = Math.max(1e-5, Math.sqrt(nx * nx + ny * ny + nz * nz));
+            const lx = lightX - 0.5;
+            const ly = -(lightY - 0.5);
+            const lz = 0.85;
+            const lLen = Math.sqrt(lx * lx + ly * ly + lz * lz);
+            const diff = Math.max(0, (nx * lx + ny * ly + nz * lz) / (nLen * lLen));
+            const rim = Math.pow(1 - Math.max(0, nz / nLen), 2.2) * 0.55;
+            return Math.min(1, 0.14 + diff * 0.78 + rim);
+          }
+          dist += d;
+          if (dist > 5.5) break;
+        }
+        if (hit) return 0.5;
+        // Subtle radial ambient backdrop gradient
+        const bgGlow = Math.max(0, 0.16 - 0.12 * Math.hypot(u - 0.5, v - 0.5));
+        return bgGlow;
+      }
+
+      function sampleFluidLuminance(u, v, t) {
+        const dx = u - pointer.nx;
+        const dy = v - pointer.ny;
+        const pDist = Math.hypot(dx, dy);
+        const swirl = Math.sin(pDist * 18 - t * 3.5) * Math.exp(-pDist * 3.5) * 0.45;
+        let val =
+          0.42 +
+          0.26 * Math.sin(u * 8.0 + t * 1.1 + Math.cos(v * 6.5 - t * 0.8)) +
+          0.22 * Math.cos(v * 9.5 - t * 0.9 + Math.sin(u * 7.2 + t * 0.7)) +
+          swirl;
+        for (const r of ripples) {
+          const age = t - r.t0;
+          if (age < 4.5) {
+            const d = Math.hypot(u - r.x, v - r.y);
+            val += Math.sin(d * 34 - age * 8.0) * Math.exp(-d * 5.0 - age * 0.9) * 0.5;
+          }
+        }
+        return Math.max(0, Math.min(1, val));
+      }
+
+      function sampleBuffer(buf, bw, bh, u, v) {
+        const ix = Math.max(0, Math.min(bw - 1, Math.floor(u * bw)));
+        const iy = Math.max(0, Math.min(bh - 1, Math.floor(v * bh)));
+        return buf[iy * bw + ix];
+      }
+
+      function sizeCanvas() {
+        const rect = document.getElementById('glyph-stage').getBoundingClientRect();
+        stageW = Math.max(320, Math.round(rect.width));
+        stageH = 560;
+        dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(stageW * dpr);
+        canvas.height = Math.round(stageH * dpr);
+        canvas.style.width = stageW + 'px';
+        canvas.style.height = stageH + 'px';
+      }
+
+      let lastRecordedGlyphs = [];
+
+      function renderGlyphFrame(now) {
+        if (!palette.length) return;
+        const t = now * 0.001;
+        const theme = THEMES[themeKey];
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = theme.bg;
+        ctx.fillRect(0, 0, stageW, stageH);
+
+        const padX = 20;
+        const padY = 18;
+        const artW = stageW - padX * 2;
+        const artH = stageH - padY * 2;
+        const rows = Math.max(8, Math.floor(artH / lineHeight));
+        const splitX = padX + artW * splitPct;
+        const monoFont = `400 ${fontSize}px "Space Mono", monospace`;
+
+        const t0 = performance.now();
+        let glyphCount = 0;
+        const recorded = [];
+
+        ctx.textBaseline = 'top';
+
+        for (let r = 0; r < rows; r++) {
+          const y = padY + r * lineHeight;
+          const v = (r + 0.5) / rows;
+          let x = padX;
+
+          while (x < padX + artW - 4) {
+            const u = (x - padX) / artW;
+            let lum = 0;
+            if (sourceMode === 'sdf') {
+              lum = sampleSdfLuminance(u, v, t, pointer.nx, pointer.ny);
+            } else if (sourceMode === 'fluid') {
+              lum = sampleFluidLuminance(u, v, t);
+            } else if (sourceMode === 'portrait') {
+              lum = sampleBuffer(portraitBuf, PORTRAIT_W, PORTRAIT_H, u, v);
+            } else if (sourceMode === 'upload') {
+              lum = uploadedBuf
+                ? sampleBuffer(uploadedBuf, uploadedW, uploadedH, u, v)
+                : sampleBuffer(portraitBuf, PORTRAIT_W, PORTRAIT_H, u, v);
+            }
+
+            const adjusted = Math.max(0, Math.min(1, (lum - 0.5) * contrast + 0.5));
+            const byte = Math.max(0, Math.min(255, Math.round(adjusted * 255)));
+            const entry = lut[byte];
+
+            if (sourceMode === 'portrait' && x < splitX) {
+              // Left side of split wipe: Naive monospace grid
+              const ch = entry.monoChar;
+              if (ch !== ' ') {
+                ctx.font = monoFont;
+                ctx.fillStyle = theme.monoInk;
+                ctx.fillText(ch, x, y);
+                recorded.push({ char: ch, font: monoFont, x, y, fill: theme.monoInk });
+                glyphCount += 1;
+              }
+              x += monoAdvance;
+            } else {
+              const p = entry.prop;
+              if (!p) {
+                x += fontSize * 0.34;
+                continue;
+              }
+              if (x + p.width > padX + artW) break;
+              const col = adjusted > 0.84 ? theme.accent : theme.ink;
+              ctx.font = p.font;
+              ctx.fillStyle = col;
+              ctx.fillText(p.char, x, y);
+              recorded.push({ char: p.char, font: p.font, x, y, fill: col });
+              glyphCount += 1;
+              x += p.width;
+            }
+          }
+        }
+
+        if (sourceMode === 'portrait') {
+          ctx.save();
+          ctx.strokeStyle = theme.accent;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(splitX, 0);
+          ctx.lineTo(splitX, stageH);
+          ctx.stroke();
+
+          ctx.fillStyle = theme.accent;
+          ctx.font = '700 11px "Space Mono", monospace';
+          ctx.fillText('← NAIVE MONOSPACE', Math.max(12, splitX - 148), 10);
+          ctx.fillText('PRETEXT PROPORTIONAL →', Math.min(stageW - 175, splitX + 10), 10);
+          ctx.restore();
+        }
+
+        lastRecordedGlyphs = recorded;
+        document.getElementById('hud-glyphs').textContent = glyphCount.toLocaleString();
+        document.getElementById('hud-ms').textContent = (performance.now() - t0).toFixed(2) + ' ms';
+      }
+
+      function loop(now) {
+        renderGlyphFrame(now);
+        requestAnimationFrame(loop);
+      }
+
+      function setSourceMode(next) {
+        sourceMode = next;
+        document.getElementById('src-sdf').setAttribute('aria-pressed', String(next === 'sdf'));
+        document.getElementById('src-fluid').setAttribute('aria-pressed', String(next === 'fluid'));
+        document.getElementById('src-portrait').setAttribute('aria-pressed', String(next === 'portrait'));
+        document.getElementById('src-upload').setAttribute('aria-pressed', String(next === 'upload'));
+        document.getElementById('split-group').style.display = next === 'portrait' ? 'inline-flex' : 'none';
+        document.getElementById('drop-banner').classList.toggle('open', next === 'upload');
+      }
+
+      document.getElementById('src-sdf').addEventListener('click', () => setSourceMode('sdf'));
+      document.getElementById('src-fluid').addEventListener('click', () => setSourceMode('fluid'));
+      document.getElementById('src-portrait').addEventListener('click', () => setSourceMode('portrait'));
+      document.getElementById('src-upload').addEventListener('click', () => setSourceMode('upload'));
+
+      document.getElementById('pack-select').addEventListener('change', (e) => {
+        packKey = e.target.value;
+        calibratePalette();
+      });
+      document.getElementById('theme-select').addEventListener('change', (e) => {
+        themeKey = e.target.value;
+      });
+      document.getElementById('size-slider').addEventListener('input', (e) => {
+        fontSize = parseInt(e.target.value, 10);
+        document.getElementById('size-val').textContent = fontSize + 'px';
+        calibratePalette();
+      });
+      document.getElementById('contrast-slider').addEventListener('input', (e) => {
+        contrast = parseInt(e.target.value, 10) / 100;
+      });
+      document.getElementById('split-slider').addEventListener('input', (e) => {
+        splitPct = parseInt(e.target.value, 10) / 100;
+        document.getElementById('split-val').textContent = Math.round(splitPct * 100) + '%';
+      });
+
+      // Drag & drop + file picker for custom images
+      document.getElementById('file-input').addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) loadUserImage(e.target.files[0]);
+      });
+      const stageEl = document.getElementById('glyph-stage');
+      stageEl.addEventListener('dragover', (e) => { e.preventDefault(); });
+      stageEl.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          loadUserImage(e.dataTransfer.files[0]);
+        }
+      });
+
+      // Export PNG & SVG
+      document.getElementById('btn-png').addEventListener('click', () => {
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = 'pretexter-glyph-art.png';
+        a.click();
+      });
+
+      document.getElementById('btn-svg').addEventListener('click', () => {
+        const theme = THEMES[themeKey];
+        const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        const items = lastRecordedGlyphs.map((g) => {
+          const parsed = P.parseFont(g.font);
+          return `<text x="${g.x.toFixed(1)}" y="${(g.y + fontSize * 0.85).toFixed(1)}" font-family="${esc(parsed.family)}" font-size="${parsed.size}" font-weight="${parsed.weight}" font-style="${parsed.style}" fill="${esc(g.fill)}">${esc(g.char)}</text>`;
+        }).join('\n  ');
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${stageW} ${stageH}" width="${stageW}" height="${stageH}">\n  <rect width="100%" height="100%" fill="${esc(theme.bg)}"/>\n  ${items}\n</svg>`;
+        const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'pretexter-glyph-art.svg';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      window.addEventListener('resize', sizeCanvas);
+
+      try {
+        await document.fonts.ready;
+        await Promise.all([
+          document.fonts.load('300 14px Fraunces'),
+          document.fonts.load('500 14px Fraunces'),
+          document.fonts.load('800 14px Fraunces'),
+          document.fonts.load('italic 500 14px Fraunces'),
+          document.fonts.load('400 14px Inter'),
+          document.fonts.load('800 14px Inter'),
+          document.fonts.load('400 14px "Space Mono"')
+        ]);
+        P = window.pretext;
+        if (!P) throw new Error('window.pretext failed to load');
+        sizeCanvas();
+        calibratePalette();
+        setSourceMode('sdf');
+        document.getElementById('status').textContent =
+          'Ready — every glyph width and weight is calibrated via Pretext measureNaturalWidth() + ink luminance.';
+        requestAnimationFrame(loop);
+      } catch (err) {
+        document.getElementById('status').textContent = 'Error: ' + err.message;
+        console.error(err);
+      }
+    })();
+  </script>
+</body>
+</html>
